@@ -856,6 +856,35 @@ def test_a_listed_symbol_yahoo_has_never_had_is_asked_once_more_each_night_not_t
     assert calls.count(("2965.HK",)) == 1 and sum(slept) <= 4 * 5.0, (calls, slept)  # two batches' pauses and one wait
 
 
+def test_an_old_listing_copys_symbol_yahoo_has_never_priced_is_asked_weekly_not_nightly(monkeypatch, tmp_path):
+    """The old listing copies name about 1,070 symbols Yahoo has never priced (US 696, JP 178, HK
+    108, SG 81, KR 6), a pass of about 11 minutes a night on Actions (unit 7b). The nightly fetch
+    asks them only on Wednesday's night (yf.WEEKLY): never cached, none is judged, so no night
+    passes or fails on them. A listed symbol never cached (an IPO) is still asked every night, and
+    one Yahoo prices on its Wednesday is refreshed every night after."""
+    days = pd.bdate_range("2026-11-16", "2026-12-03")
+    _cache(tmp_path, {"LIVE": _bars(days[days <= "2026-11-27"], 10.0, 10.0)})
+    clock = {}
+    calls = _yahoo_answers(monkeypatch, tmp_path, lambda symbols, start: {s: _bars(days[days <= clock["through"]], 10.0, 10.0)
+                                                                          for s in symbols if s in ("LIVE", "OLD")})
+    listings = pd.DataFrame({"symbol": ["OLD", "LIVE", "IPO"], "exchange": "NYSE", "source": "x",
+                             "asof": pd.to_datetime(["2026-11-02", "2026-11-30", "2026-11-30"])})
+    fetch, asked = _night(monkeypatch, "US", listings, clock), []
+    for n in ("2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"):  # Monday to Thursday
+        clock.update(night=pd.Timestamp(n), through=pd.Timestamp(n) - pd.offsets.BDay(1))
+        calls.clear()
+        fetch()
+        asked.append(("OLD" in {s for c in calls for s in c}, "IPO" in {s for c in calls for s in c}))
+    assert asked == [(False, True), (False, True), (True, True), (True, True)]
+    assert yf.load_prices(["OLD"])["date"].max() == pd.Timestamp("2026-12-02")
+    # a cache holding no price at all (a store's first night) asks every symbol, any night
+    calls = _yahoo_answers(monkeypatch, tmp_path / "cold", lambda symbols, start: {s: _bars(days[days <= clock["through"]], 10.0, 10.0)
+                                                                                   for s in symbols if s in ("LIVE", "OLD")})
+    clock.update(night=pd.Timestamp("2026-11-30"), through=pd.Timestamp("2026-11-27"))
+    fetch()
+    assert any("OLD" in c for c in calls)
+
+
 def test_a_symbol_yahoo_throttles_fails_every_night_it_stays_throttled(monkeypatch, tmp_path):
     """A failed fetch keeps what it got, and the Actions cache saves it. A rerun the same night, or
     the next night while Yahoo still throttles, fails again: a symbol that traded on the market's

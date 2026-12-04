@@ -37,7 +37,8 @@ def main(argv: list[str], now=None) -> None:
         run = _run(market, now)
         tonight = listings.loc[listings["asof"] == listings.groupby("source")["asof"].transform("max")]  # tonight's copies
         yf.fetch_prices(sorted(listings["symbol"].unique()), through=yf.settled(market.session, run), current=tonight["symbol"], market=market.name,
-                        log=yf.behind(market.name), boards=tonight.drop_duplicates("symbol", keep="last").set_index("symbol")["exchange"].to_dict())
+                        log=yf.behind(market.name), boards=tonight.drop_duplicates("symbol", keep="last").set_index("symbol")["exchange"].to_dict(),
+                        weekly=True)
         required, pairs = _pairs(market, listings)
         yf.fetch_prices(sorted(pairs), through=yf.settled(yf.FX_SESSION, run), current=required, market=market.name, log=yf.behind(market.name),
                         boards=dict.fromkeys(pairs, "FX"))

@@ -78,8 +78,11 @@ def last_kept(asof: pd.Timestamp) -> pd.Timestamp:
     return pd.Timestamp(asof).normalize() - pd.Timedelta(days=1)
 
 
+WEEKLY = 2  # Wednesday: the night a weekly fetch asks the old listing copies' symbols Yahoo has never priced
+
+
 def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float = 5.0, current=None, night: pd.Timestamp | None = None,
-                 market: str | None = None, log=None, boards: dict | None = None) -> None:
+                 market: str | None = None, log=None, boards: dict | None = None, weekly: bool = False) -> None:
     """Uncached symbols in full, in passes until one recovers nothing: download() reports a
     throttled ticker as empty, and V and XOM were lost that way. Cached ones that traded lately,
     or that tonight's listing names (`current`; None: every symbol), from their last day less
@@ -98,7 +101,12 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
     within a night, and asked once every RETRY, its file refilled the night the cache lost it.
     Symbols that may rightly answer nothing (refetched in full, never cached) ride with a canary
     Yahoo answered tonight, and a
-    listed one never cached (an IPO) Yahoo leaves out is asked again on its own. With no cached
+    listed one never cached (an IPO) Yahoo leaves out is asked again on its own. With `weekly`
+    (the nightly listing fetch), a symbol tonight's listing does not name that the cache has never
+    priced (an old copy's line Yahoo never had: about 1,070 over the six markets, unit 7b) is
+    asked only on WEEKLY's night, or while the cache holds no price at all: never cached, it is
+    never judged, so asking it less fails or passes no night, and one Yahoo prices is cached, then
+    refreshed nightly, as any new file is. With no cached
     bar at all, a fetch fails only while Yahoo answers nothing. Each bar records the night the
     cache first held it (`seen`): `night`, the run's date (a weekend run is Monday's, as its build
     is), for every bar of a file new tonight, as the store's stamps have it for a bar a lost file
@@ -159,7 +167,7 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
             # a file from before volume stays as it is, never NaN volume over its bars, and is asked again
         print(f"prices: refetched in full {min(i + batch, len(full))}/{len(full)}", flush=True)
         time.sleep(pause)
-    todo = [s for s in symbols if s not in last]
+    todo = [s for s in symbols if s not in last and (not weekly or s in listed or night.weekday() == WEEKLY or not last)]
     while todo:
         answered |= _price_pass(todo, through, batch, pause, canary, {s for s in todo if s in listed}, night)
         left = _todo("prices", todo)
