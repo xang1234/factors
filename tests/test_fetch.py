@@ -802,6 +802,36 @@ def test_a_symbol_short_of_the_session_the_rest_answered_is_asked_again_and_fail
     assert yf.load_prices(list("ABC"))["date"].max() == days[-1]
 
 
+def test_a_symbol_yahoo_answers_short_only_of_the_session_is_asked_once_more_not_through_every_pause(monkeypatch, tmp_path):
+    """A hundred symbols traded through Thursday August 7; Yahoo answers 99 through Friday and Q,
+    a line it has not filled tonight, through Thursday, all it had: an answer, not a throttle, so Q
+    is asked once more, never through the TRIES pauses (10, 20 and 40 seconds a batch, every
+    night, before unit 7a). One of a hundred lacking passes the night."""
+    days = pd.bdate_range("2025-08-01", periods=5)
+    rows = _bars(days, np.arange(10.0, 15.0), np.arange(10.0, 15.0))
+    syms = [f"S{i:02d}" for i in range(99)] + ["Q"]
+    _cache(tmp_path, {s: rows.iloc[:-1] for s in syms})
+    calls = _yahoo_answers(monkeypatch, tmp_path, lambda symbols, start: {s: rows.iloc[:-1] if s == "Q" else rows for s in symbols})
+    slept = []
+    monkeypatch.setattr(yf.time, "sleep", slept.append)
+    yf.fetch_prices(syms, days[-1], night=pd.Timestamp("2025-08-11"))
+    assert calls.count(("Q",)) == 1 and sum(slept) <= 3 * 5.0, (calls[1:], slept)  # the batch's pause and one wait
+
+
+def test_a_listed_symbol_yahoo_has_never_had_is_asked_once_more_each_night_not_through_every_pause(monkeypatch, tmp_path):
+    """HKEX lists 2965.HK, a counter Yahoo has never had ('no timezone found'): never cached, it is
+    asked each night with a canary, which answers, so Yahoo is not throttling the batch, and it is
+    asked once more on its own, never through the TRIES pauses (70 seconds every night before unit
+    7a). It fails nothing, as an IPO yet to trade does."""
+    days = pd.bdate_range("2026-11-23", "2026-11-27")
+    _cache(tmp_path, {"LIVE": _bars(days, 10.0, 10.0)})
+    calls = _yahoo_answers(monkeypatch, tmp_path, lambda symbols, start: {"LIVE": _bars(days, 10.0, 10.0)})
+    slept = []
+    monkeypatch.setattr(yf.time, "sleep", slept.append)
+    yf.fetch_prices(["LIVE", "2965.HK"], through=days[-1], current=["LIVE", "2965.HK"], night=pd.Timestamp("2026-11-30"))
+    assert calls.count(("2965.HK",)) == 1 and sum(slept) <= 4 * 5.0, (calls, slept)  # two batches' pauses and one wait
+
+
 def test_a_symbol_yahoo_throttles_fails_every_night_it_stays_throttled(monkeypatch, tmp_path):
     """A failed fetch keeps what it got, and the Actions cache saves it. A rerun the same night, or
     the next night while Yahoo still throttles, fails again: a symbol that traded on the market's

@@ -181,7 +181,7 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
     for b, ss in lacking.items():
         if len(ss) > HALTED * len(judged[b]):
             raise RuntimeError(f"Yahoo answered none of tonight's session ({tonight:%Y-%m-%d}) for {len(ss)} of the {len(judged[b])} listed symbols "
-                               f"judged{f' on {b}' if b else ''}, asked {TRIES} times ({', '.join(ss[:30])}{', ...' if len(ss) > 30 else ''}): throttled")
+                               f"judged{f' on {b}' if b else ''}, asked again ({', '.join(ss[:30])}{', ...' if len(ss) > 30 else ''}): throttled")
         if ss:
             print(f"prices: {len(ss)} of {len(judged[b])} listed{f' on {b}' if b else ''} lack tonight's session ({', '.join(ss)}): halted", flush=True)
     if log is not None and tonight is not None:
@@ -400,9 +400,14 @@ def _ask(symbols: list[str], start, pause: float, canary: str | None = None, wan
     time): with `canary`, a symbol it answered tonight, asked along, the whole batch while it
     answers nothing for the canary, and a fetch it keeps throttling fails; then each symbol in
     `want` (symbol -> the last bar its answer must reach, of those dated by `through`: its cached
-    last, or any, Timestamp.min) that it left out or answered short, on its own, a cached one
-    also while it lacks the session most of the batch reach (_session). Without a canary (a cache
-    lost whole) the batch is asked once, and fetch_prices fails if that recovers nothing."""
+    last, or any, Timestamp.min) that its first answer left out or gave short, on its own, once
+    more: short of its cached last bar, of the session most of the batch reach (_session), or, never
+    cached, of any bar. Only a cached one still short of the bars the cache holds is asked again
+    after that, up to TRIES times, pausing longer each time: a throttle the night's guard fails on.
+    The rest Yahoo answered (a line it has yet to fill, a suspension), or the canary says it is not
+    throttling (a counter it never had), so the pauses bought nothing, and the guard judges each as
+    it stands (unit 7a). Without a canary (a cache lost whole) the batch is asked once, and
+    fetch_prices fails if that recovers nothing."""
     want = want or {}
     df, todo, ride = pd.DataFrame(), list(symbols), canary
     for attempt in range(TRIES):
@@ -415,12 +420,15 @@ def _ask(symbols: list[str], start, pause: float, canary: str | None = None, wan
             if len(got.columns):
                 got = got.loc[:, got.columns.get_level_values(0).isin(todo)]
             df = pd.concat([df.drop(columns=todo, level=0, errors="ignore"), got], axis=1) if len(df.columns) else got
-            ride = None  # the batch answered: what it left out is asked on its own
+            first, ride = ride is not None or not attempt, None  # the batch answered: what it left out is asked on its own
             got = [b["date"].max() for s, w in want.items() if w > pd.Timestamp.min and not (b := _bars(df, s, through)).empty]
-            session = _session(got) if got else pd.Timestamp.min
-            todo = [s for s in todo if s in want and _short(df, s, want[s] if want[s] == pd.Timestamp.min else max(want[s], session), through)]
+            session = _session(got) if got and first else pd.Timestamp.min
+            todo = [s for s in todo if s in want and (first or want[s] > pd.Timestamp.min)
+                    and _short(df, s, want[s] if want[s] == pd.Timestamp.min else max(want[s], session), through)]
             if not todo or attempt == TRIES - 1:
                 return df
+        again = symbols if ride is not None else todo  # the log says where a night's minutes go
+        print(f"prices: asking {len(again)} again in {pause * 2 ** (attempt + 1):g}s ({', '.join(again[:5])}{', ...' if len(again) > 5 else ''})", flush=True)
         time.sleep(pause * 2 ** (attempt + 1))
     return df
 
