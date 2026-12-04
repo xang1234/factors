@@ -245,6 +245,30 @@ def test_fetch_prices_refreshes_every_fx_pair_the_cache_holds(monkeypatch, tmp_p
     assert {"HKD=X", "CNY=X"} <= set(asked)
 
 
+def test_a_scheduled_night_with_no_new_session_is_not_due(monkeypatch, tmp_path, capsys):
+    """`factors due` tells market.yml whether tonight's job has a session to keep: Yahoo holds a
+    bar, by the day tonight settles, for one of the market's probes (schedule.PROBES) on the
+    weekday before tonight or since. With Monday December 7 a holiday, Tuesday's night is not due,
+    its own session still forming counting nothing; Monday's night is (Friday's session), and so is
+    a night Yahoo answers nothing for a probe (throttled: the night's guard judges it) or whose
+    newest bar is over STALE weekdays old (a feed gone quiet: the build holds and fails, loud).
+    A skipped night is a night missed, which a store already survives (seeded = empty)."""
+    from factors import __main__
+
+    def due(days, now, probes=slice(None)):
+        _yahoo_answers(monkeypatch, tmp_path, lambda symbols, start: {s: _bars(days, 10.0, 10.0) for s in symbols[probes]})
+        __main__.main(["due", "TW"], now=pd.Timestamp(now))
+        return capsys.readouterr().out.splitlines()[-1]
+
+    fri = pd.bdate_range("2026-11-02", "2026-12-04")
+    holiday = fri.append(pd.DatetimeIndex(["2026-12-08"]))  # no Monday bar; Tuesday's is forming at 18:30
+    assert due(holiday, "2026-12-08 18:30") == "run=0"
+    assert due(fri.append(pd.DatetimeIndex(["2026-12-07"])), "2026-12-08 18:30") == "run=1"
+    assert due(fri, "2026-12-07 18:30") == "run=1"
+    assert due(holiday, "2026-12-08 18:30", probes=slice(1, None)) == "run=1"
+    assert due(pd.bdate_range("2026-11-02", "2026-11-13"), "2026-12-08 18:30") == "run=1"
+
+
 def test_a_batch_yahoo_throttles_is_asked_again_and_a_fetch_it_keeps_failing_fails(monkeypatch, tmp_path):
     """yf.download reports a throttled ticker as empty. A night must not seal fewer stocks
     because a batch came back empty: the batch is asked again, and a fetch Yahoo keeps

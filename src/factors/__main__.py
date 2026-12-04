@@ -1,4 +1,9 @@
-"""python -m factors {fetch-prices|fetch-shares|build|validate|check} [market]
+"""python -m factors {due|fetch-prices|fetch-shares|build|validate|check} [market]
+
+due prints run=0 on a scheduled night with no session to keep (a market holiday), so market.yml
+skips the night, which changes nothing a night missed would not: Yahoo holds no bar, by the day
+tonight settles, of the market's probes (schedule.PROBES) from the weekday before tonight, and
+answered each of them, with a bar within STALE weekdays. Else run=1. It reads no cache or store.
 
 fetch-shares refreshes share counts over 30 days old (the nightly runs it), and from June's day
 (schedule.STATEMENTS) asks for the rest of each open June statements vintage, within a time budget:
@@ -56,6 +61,21 @@ def main(argv: list[str], now=None) -> None:
                 yf.fetch_prices(new, through=yf.settled(yf.FX_SESSION, _run(market, now)), current=[], market=market.name)
         priced = sorted(s for s, n in yf.price_rows(listings["symbol"].unique()).items() if n)  # share counts only for priced symbols
         yf.fetch_statements(priced, kinds=("shares",), now=clock, budget=max(yf.BUDGET - (time.monotonic() - start), 0))
+    elif cmd == "due":
+        import numpy as np
+        import pandas as pd
+        from factors.pipeline import STALE
+        from factors.schedule import PROBES
+        from factors.sources import yf
+        run = _run(market, now)
+        night, through, probes = run.tz_convert(market.session[0]).tz_localize(None).normalize(), yf.settled(market.session, run), list(PROBES[market.name])
+        got = yf._download(probes, night - pd.Timedelta(days=30))
+        lasts = [b["date"].max() for s in probes if not (b := yf._bars(got, s, through)).empty]
+        # a probe answered nothing (throttled), a new session, or none for weeks (a quiet feed, which the build fails on): run
+        due = len(lasts) < len(probes) or max(lasts) >= night - pd.offsets.BDay() or np.busday_count(max(lasts).date(), night.date()) > STALE
+        print(f"{market.name}: Yahoo's newest bar of {', '.join(probes)} by {through:%Y-%m-%d} is "
+              f"{f'{max(lasts):%Y-%m-%d}' if len(lasts) == len(probes) else 'missing for one'}: {'a session to keep' if due else 'no session since the weekday before tonight'}")
+        print(f"run={int(due)}")  # market.yml's gate, the last line
     elif cmd == "check":
         from factors import pipeline
         with _offline():
