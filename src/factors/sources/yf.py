@@ -100,8 +100,9 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
     a new session on STOP nights that passed is stopped: logged, never fatal, never asked again
     within a night, and asked once every RETRY, its file refilled the night the cache lost it.
     Symbols that may rightly answer nothing (refetched in full, never cached) ride with a canary
-    Yahoo answered tonight, and a
-    listed one never cached (an IPO) Yahoo leaves out is asked again on its own. With `weekly`
+    Yahoo answered tonight. Each symbol a batch's answer left out or gave short (_ask), a listed
+    one never cached (an IPO) among them, is asked once more after its phase's last batch, with
+    the phase's others, on their own (_rounds). With `weekly`
     (the nightly listing fetch), a symbol tonight's listing does not name that the cache has never
     priced (an old copy's line Yahoo never had: about 1,070 over the six markets, unit 7b) is
     asked only on WEEKLY's night, or while the cache holds no price at all: never cached, it is
@@ -129,30 +130,32 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
     full = [s for s in sorted(last) if s not in live and (s in lost or s not in resting and (s in novolume or _older(_path("prices", s), SHARES_REFRESH)))]
     asked = set(live) | set(full)
     due = {s: min(last[s], through) for s in recent if s not in stopped}  # an answer short of this is asked again: a kept bar after `through` was a session forming
-    answered = {}  # symbol -> its last bar tonight
-    for i in range(0, len(live), batch):
-        chunk = live[i : i + batch]
-        df = _ask(chunk, min(last[s] for s in chunk) - OVERLAP, pause, want={s: due[s] for s in chunk if s in due}, through=through)
+    answered, again = {}, []  # symbol -> its last bar tonight; those a batch's answer left out or gave short
+    for chunk, first, done in _rounds(live, batch, again):
+        df, short = _ask(chunk, min(last[s] for s in chunk) - OVERLAP, want={s: due[s] for s in chunk if s in due and first}, through=through)
+        nothing = []
         for s in chunk:
-            if not (fresh := _bars(df, s, through)).empty:
-                answered[s] = fresh["date"].max()
-                merged = _splice(pd.read_parquet(_path("prices", s)), fresh, night, through, known.get(s))
-                if isinstance(merged, str):
-                    full.append(s)
-                else:
-                    write_atomic(_path("prices", s), merged)
-        nothing = [s for s in chunk if s not in answered]
-        print(f"prices: refreshed {len(chunk) - len(nothing)} of {len(chunk)} asked, {i + len(chunk)}/{len(live)}"
+            if (fresh := _bars(df, s, through)).empty:
+                nothing.append(s)
+                continue
+            answered[s] = fresh["date"].max()
+            merged = _splice(pd.read_parquet(_path("prices", s)), fresh, night, through, known.get(s))
+            if isinstance(merged, str):
+                full.append(s)
+            else:
+                write_atomic(_path("prices", s), merged)
+        again += [s for s in short if s not in full]  # one refetched in full is asked there
+        print(f"prices: refreshed {len(chunk) - len(nothing)} of {len(chunk)} asked, {done}"
               + (f"; nothing for {', '.join(nothing[:30])}{', ...' if len(nothing) > 30 else ''}" if nothing else ""), flush=True)
         time.sleep(pause)
-    canary = _canary(answered)  # traded on the last session: Yahoo answers it unless throttling
-    for i in range(0, len(full), batch):
-        chunk = full[i : i + batch]
-        df = _ask(chunk, PRICE_START, pause, canary, want={s: due[s] for s in chunk if s in lost and s in due}, through=through)
+    canary, again = _canary(answered), []  # traded on the last session: Yahoo answers it unless throttling
+    for chunk, first, done in _rounds(full, batch, again):
+        df, short = _ask(chunk, PRICE_START, canary if first else None, want={s: due[s] for s in chunk if s in lost and s in due and first}, through=through)
+        again += short
         for s in chunk:
             if not (fresh := _bars(df, s, through)).empty:
                 answered[s] = fresh["date"].max()
-                if s in lost:
+                if _todo("prices", [s]):  # no file: the cache lost it, its bars keep the store's nights; asked again, spliced on
                     write_atomic(_path("prices", s), fresh.assign(seen=_seen(None, fresh, night, known.get(s))))
                 elif not isinstance(merged := _splice(old := pd.read_parquet(_path("prices", s)), fresh, night, through, known.get(s)), str):
                     write_atomic(_path("prices", s), merged)
@@ -165,7 +168,7 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
             elif s not in lost and "volume" in pq.read_schema(_path("prices", s)).names:  # still gone: ask again in a month
                 os.utime(_path("prices", s))
             # a file from before volume stays as it is, never NaN volume over its bars, and is asked again
-        print(f"prices: refetched in full {min(i + batch, len(full))}/{len(full)}", flush=True)
+        print(f"prices: refetched in full {done}", flush=True)
         time.sleep(pause)
     todo = [s for s in symbols if s not in last and (not weekly or s in listed or night.weekday() == WEEKLY or not last)]
     while todo:
@@ -218,7 +221,7 @@ def judge(before: dict, after: dict, listed: set, boards: dict, book: dict | Non
     -> those of them lacking it). `before`, `after`: each cached symbol's last bar before and after
     tonight's fetch (Timestamp.min: no file); `boards`: symbol -> its board ("" without); `book`:
     the log of the last night that passed (behind), or None; `mute`: the symbols Yahoo answered
-    nothing for, asked TRIES times.
+    nothing for, asked again.
 
     Tonight's session is the newest day at least HALF of some board's judged symbols hold once
     tonight's fetch is in the cache, a day no board holds being a holiday, and never older than the
@@ -288,7 +291,8 @@ def _session(lasts) -> pd.Timestamp:
     return pd.Timestamp(np.sort(np.asarray(lasts, dtype="datetime64[ns]"))[::-1][math.ceil(HALF * len(lasts)) - 1])
 
 
-TRIES = 4  # a symbol Yahoo leaves out of a batch is asked again this often, pausing longer each time
+TRIES = 4  # a batch whose canary Yahoo answers nothing for is asked this often, pausing longer each time
+WAIT = 5.0  # seconds: such a batch is asked again after 2, 4 and 8 of these; a phase's short answers after one more than its last pause
 # a price file as it stood until a fetch that night set it aside, <symbol>@<YYYYMMDD>.parquet, a second
 # one the same night <symbol>@<YYYYMMDD>-2.parquet (never overwritten), for one of two reasons:
 REPLACED = "replaced"  # prices/replaced: Yahoo answered another history, another security took the ticker (issuers.py)
@@ -402,43 +406,48 @@ def _short(df: pd.DataFrame, s: str, want: pd.Timestamp, through: pd.Timestamp |
     return bars.empty or bars["date"].max() < want
 
 
-def _ask(symbols: list[str], start, pause: float, canary: str | None = None, want: dict | None = None,
-         through: pd.Timestamp | None = None) -> pd.DataFrame:
-    """yf.download of symbols, asked again while Yahoo throttles (TRIES times, pausing longer each
-    time): with `canary`, a symbol it answered tonight, asked along, the whole batch while it
-    answers nothing for the canary, and a fetch it keeps throttling fails; then each symbol in
-    `want` (symbol -> the last bar its answer must reach, of those dated by `through`: its cached
-    last, or any, Timestamp.min) that its first answer left out or gave short, on its own, once
-    more: short of its cached last bar, of the session most of the batch reach (_session), or, never
-    cached, of any bar. Only a cached one still short of the bars the cache holds is asked again
-    after that, up to TRIES times, pausing longer each time: a throttle the night's guard fails on.
-    The rest Yahoo answered (a line it has yet to fill, a suspension), or the canary says it is not
-    throttling (a counter it never had), so the pauses bought nothing, and the guard judges each as
-    it stands (unit 7a). Without a canary (a cache lost whole) the batch is asked once, and
-    fetch_prices fails if that recovers nothing."""
-    want = want or {}
-    df, todo, ride = pd.DataFrame(), list(symbols), canary
+def _ask(symbols: list[str], start, canary: str | None = None, want: dict | None = None,
+         through: pd.Timestamp | None = None) -> tuple[pd.DataFrame, list[str]]:
+    """yf.download of symbols, asked again while Yahoo throttles: with `canary`, a symbol it
+    answered tonight, asked along, the whole batch while it answers nothing for the canary (TRIES
+    times, pausing longer each time), and a fetch it keeps throttling fails. Without a canary (a
+    cache lost whole) the batch is asked once, and fetch_prices fails if that recovers nothing.
+    Returns the answer and the symbols in `want` (symbol -> the last bar its answer must reach, of
+    those dated by `through`: its cached last, or, never cached, Timestamp.min) it left out or gave
+    short: short of its cached last bar, of the session most of the batch reach (_session), or, never
+    cached, of any bar. fetch_prices asks those once more after its phase's last batch, together
+    (_rounds), and the guard judges each as it then stands: asking again only adds bars, so it
+    can fail a night, never pass one. Before unit 7c each was asked again within its batch, a cached
+    one still short of its cached bars up to TRIES times, 70 seconds a batch."""
     for attempt in range(TRIES):
-        got = _download([*todo, ride] if ride is not None and ride not in todo else todo, start)
-        if ride is not None and _bars(got, ride).empty:  # throttled: the whole batch again
-            if attempt == TRIES - 1:
-                raise RuntimeError(f"Yahoo answered nothing for {len(symbols)} symbols ({symbols[0]} to {symbols[-1]}) nor for {canary}, "
-                                   f"which it answered tonight, asked {TRIES} times: throttled")
-        else:
-            if len(got.columns):
-                got = got.loc[:, got.columns.get_level_values(0).isin(todo)]
-            df = pd.concat([df.drop(columns=todo, level=0, errors="ignore"), got], axis=1) if len(df.columns) else got
-            first, ride = ride is not None or not attempt, None  # the batch answered: what it left out is asked on its own
-            got = [b["date"].max() for s, w in want.items() if w > pd.Timestamp.min and not (b := _bars(df, s, through)).empty]
-            session = _session(got) if got and first else pd.Timestamp.min
-            todo = [s for s in todo if s in want and (first or want[s] > pd.Timestamp.min)
-                    and _short(df, s, want[s] if want[s] == pd.Timestamp.min else max(want[s], session), through)]
-            if not todo or attempt == TRIES - 1:
-                return df
-        again = symbols if ride is not None else todo  # the log says where a night's minutes go
-        print(f"prices: asking {len(again)} again in {pause * 2 ** (attempt + 1):g}s ({', '.join(again[:5])}{', ...' if len(again) > 5 else ''})", flush=True)
-        time.sleep(pause * 2 ** (attempt + 1))
-    return df
+        got = _download([*symbols, canary] if canary is not None and canary not in symbols else symbols, start)
+        if canary is None or not _bars(got, canary).empty:
+            break
+        if attempt == TRIES - 1:
+            raise RuntimeError(f"Yahoo answered nothing for {len(symbols)} symbols ({symbols[0]} to {symbols[-1]}) nor for {canary}, "
+                               f"which it answered tonight, asked {TRIES} times: throttled")
+        print(f"prices: asking {len(symbols)} again in {WAIT * 2 ** (attempt + 1):g}s ({', '.join(symbols[:5])}{', ...' if len(symbols) > 5 else ''})", flush=True)
+        time.sleep(WAIT * 2 ** (attempt + 1))
+    if len(got.columns):
+        got = got.loc[:, got.columns.get_level_values(0).isin(symbols)]
+    want = want or {}
+    lasts = [b["date"].max() for s, w in want.items() if w > pd.Timestamp.min and not (b := _bars(got, s, through)).empty]
+    session = _session(lasts) if lasts else pd.Timestamp.min
+    return got, [s for s in symbols if s in want and _short(got, s, want[s] if want[s] == pd.Timestamp.min else max(want[s], session), through)]
+
+
+def _rounds(symbols: list[str], batch: int, again: list[str]):
+    """(batch, first round?, progress) over `symbols`, then, once its last batch is done, over
+    those of them a batch's answer left out or gave short, which the caller adds to `again` as it
+    goes: asked once more, together, after one more WAIT, so a phase pays one wait for them all,
+    not one a batch."""
+    for i in range(0, len(symbols), batch):
+        yield symbols[i : i + batch], True, f"{min(i + batch, len(symbols))}/{len(symbols)}"
+    if again:
+        print(f"prices: asking {len(again)} again in {WAIT:g}s ({', '.join(again[:5])}{', ...' if len(again) > 5 else ''})", flush=True)
+        time.sleep(WAIT)
+        for i in range(0, len(again), batch):
+            yield again[i : i + batch], False, f"again {min(i + batch, len(again))}/{len(again)}"
 
 
 def _download(symbols: list[str], start) -> pd.DataFrame:
@@ -522,17 +531,17 @@ def _splice(old: pd.DataFrame, new: pd.DataFrame, night: pd.Timestamp | None = N
 def _price_pass(todo: list[str], through: pd.Timestamp, batch: int, pause: float, canary: str | None = None, current=frozenset(),
                 night: pd.Timestamp | None = None) -> dict:
     """One pass over symbols never cached: each batch with the canary, a listed one Yahoo leaves
-    out asked again (_ask), every bar first held tonight (`night`). Returns what it cached, symbol
-    -> its last bar."""
-    got = {}
-    for i in range(0, len(todo), batch):
-        chunk = todo[i : i + batch]
-        df = _ask(chunk, PRICE_START, pause, canary, want={s: pd.Timestamp.min for s in chunk if s in current}, through=through)
+    out asked again after the last batch, on its own (_rounds), every bar first held tonight
+    (`night`). Returns what it cached, symbol -> its last bar."""
+    got, again = {}, []
+    for chunk, first, done in _rounds(todo, batch, again):
+        df, short = _ask(chunk, PRICE_START, canary if first else None, want={s: pd.Timestamp.min for s in chunk if s in current and first}, through=through)
+        again += short
         for s in chunk:
             if not (one := _bars(df, s, through)).empty:
                 write_atomic(_path("prices", s), one.assign(seen=pd.Series(night, index=one.index, dtype="datetime64[ns]")))
                 got[s] = one["date"].max()
-        print(f"prices: {min(i + batch, len(todo))}/{len(todo)}", flush=True)
+        print(f"prices: {done}", flush=True)
         time.sleep(pause)
     return got
 

@@ -306,7 +306,7 @@ def test_a_batch_yahoo_answers_in_part_is_asked_again_for_the_rest_and_fails_if_
     asked, got = _fetch(monkeypatch, tmp_path, batch, later)
     assert {len(b) for b in got.values()} == {len(days) + 1}
     assert sorted(asked[1][0]) == [f"S{i}" for i in range(1, 10)]  # only the missing are asked again
-    assert "refreshed 10 of 10" in capsys.readouterr().out
+    assert "refreshed 9 of 9 asked, again 9/9" in capsys.readouterr().out
     with pytest.raises(RuntimeError, match="S1"):
         _fetch(monkeypatch, tmp_path / "partial", batch, lambda s, start: now if s == "S0" else pd.DataFrame())
     assert "refreshed 1 of 10" in capsys.readouterr().out
@@ -701,8 +701,9 @@ def test_a_cold_cache_is_judged_by_what_each_pass_cached_so_a_never_priced_symbo
 
 def test_an_answer_that_omits_a_kept_bar_never_deletes_it_and_fails_the_night(monkeypatch, tmp_path):
     """Both A and B were cached through Friday. Yahoo answers B through Friday and A through
-    Thursday only: A is asked again, and still short it fails the night, like a symbol Yahoo
-    left out, after caching the rest; A's Friday bar stays (GPT 6e P0.3)."""
+    Thursday only: A is asked again, once, on its own after the batch (unit 7c), and still short it
+    fails the night, like a symbol Yahoo left out, after caching the rest; A's Friday bar stays (GPT
+    6e P0.3)."""
     days = pd.bdate_range("2026-11-23", "2026-11-27")
     rows = _bars(days, 10.0, 10.0)
     for s in ("A", "B"):
@@ -714,7 +715,7 @@ def test_an_answer_that_omits_a_kept_bar_never_deletes_it_and_fails_the_night(mo
         yf.fetch_prices(["A", "B"], through=pd.Timestamp("2026-11-30"))
     got = yf.load_prices(["A", "B"]).groupby("symbol")["date"].max()
     assert got["A"] == days[-1] and got["B"] == pd.Timestamp("2026-11-30")
-    assert calls.count(("A",)) == yf.TRIES - 1
+    assert calls == [("A", "B"), ("A",)]
 
 
 def test_a_listed_symbol_yahoo_leaves_out_of_a_batch_is_asked_again(monkeypatch, tmp_path):
@@ -854,6 +855,25 @@ def test_a_listed_symbol_yahoo_has_never_had_is_asked_once_more_each_night_not_t
     monkeypatch.setattr(yf.time, "sleep", slept.append)
     yf.fetch_prices(["LIVE", "2965.HK"], through=days[-1], current=["LIVE", "2965.HK"], night=pd.Timestamp("2026-11-30"))
     assert calls.count(("2965.HK",)) == 1 and sum(slept) <= 4 * 5.0, (calls, slept)  # two batches' pauses and one wait
+
+
+def test_the_symbols_each_batch_left_out_are_asked_again_together_after_the_last_with_one_wait(monkeypatch, tmp_path):
+    """Three hundred symbols traded through Thursday August 7, 2025, three batches. Yahoo leaves
+    out L0, in the first, and L1, in the third, each time it is asked (a throttle, or lines it
+    dropped). Before unit 7c each batch asked its own again through every pause, 10, 20 and 40
+    seconds a batch; now the two are asked once more after the last batch, together, after one
+    wait. Two of three hundred lacking the session pass the night."""
+    days = pd.bdate_range("2025-08-01", periods=5)
+    rows = _bars(days, np.arange(10.0, 15.0), np.arange(10.0, 15.0))
+    syms = [f"S{i:03d}" for i in range(298)]
+    syms = ["L0", *syms[:249], "L1", *syms[249:]]
+    _cache(tmp_path, {s: rows.iloc[:-1] for s in syms})
+    calls = _yahoo_answers(monkeypatch, tmp_path, lambda symbols, start: {s: rows for s in symbols if s not in ("L0", "L1")})
+    slept = []
+    monkeypatch.setattr(yf.time, "sleep", slept.append)
+    yf.fetch_prices(syms, days[-1], night=pd.Timestamp("2025-08-11"))
+    assert len(calls) == 4 and calls[-1] == ("L0", "L1") and slept == [5.0] * 5, (calls[3:], slept)  # three batches' pauses, one wait, one more pause
+    assert yf.load_prices(["L0", "S000"]).groupby("symbol")["date"].max().to_dict() == {"L0": days[-2], "S000": days[-1]}
 
 
 def test_an_old_listing_copys_symbol_yahoo_has_never_priced_is_asked_weekly_not_nightly(monkeypatch, tmp_path):
