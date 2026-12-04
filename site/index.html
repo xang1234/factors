@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Factor Returns</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Fama-French style daily factor returns from free data, published before Ken French.">
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e2e2de;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --accent: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #2e2e2e;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --accent: #6aabf1;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 1.4rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 32px 0 10px; }
+a { color: var(--accent); }
+.muted { color: var(--text-secondary); }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+select, .seg button {
+  font: inherit; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; min-height: 36px;
+}
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; cursor: pointer; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 18px; }
+.tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.tile .big { font-size: 1.9rem; font-weight: 650; line-height: 1.1; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.card h3 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; gap: 8px; }
+.card h3 .muted { font-weight: 400; font-size: .8rem; text-align: right; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; font-size: .8rem; }
+.stats b { display: block; font-size: 1rem; }
+.chart { position: relative; height: 130px; margin-left: 44px; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart .ylab { position: absolute; left: -46px; width: 40px; text-align: right; font-size: .7rem; color: var(--text-secondary); transform: translateY(-50%); }
+.chart .xlab { display: flex; justify-content: space-between; font-size: .7rem; color: var(--text-secondary); margin-top: 2px; }
+.tip {
+  position: absolute; top: -6px; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 7px; font-size: .75rem; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / .12);
+}
+.tip b { font-size: .85rem; }
+.table-wrap { overflow-x: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { color: var(--text-secondary); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+#msg:empty { display: none; }
+#msg { margin-top: 18px; padding: 14px; border: 1px dashed var(--border); border-radius: 10px; }
+footer { margin-top: 32px; font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Daily factor returns</h1>
+      <div class="muted">Fama-French style factors from free data, published before Ken French.</div>
+    </div>
+    <div class="controls">
+      <label class="muted" for="market" hidden>Market</label>
+      <select id="market" aria-label="Market">
+        <option value="US">United States</option>
+        <option value="JP">Japan</option>
+        <option value="HK">Hong Kong</option>
+        <option value="SG">Singapore</option>
+        <option value="KR">South Korea</option>
+        <option value="TW">Taiwan</option>
+      </select>
+      <div class="seg" role="group" aria-label="Weighting">
+        <button data-w="vw" title="Value weights">vw</button>
+        <button data-w="vwc" title="Value weights capped at the NYSE 80th percentile">vwc</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="msg" role="status"></div>
+  <section id="tiles" class="tiles" aria-label="Summary"></section>
+
+  <h2>Cumulative return since July 2025</h2>
+  <div id="grid" class="grid"></div>
+
+  <h2>Validation against Ken French and AQR</h2>
+  <p class="muted" id="valnote"></p>
+  <div class="table-wrap"><table id="val"></table></div>
+
+  <footer class="muted" id="links"></footer>
+</main>
+
+<script>
+// ponytail: plain SVG small multiples, no chart lib; one series per chart needs nothing more.
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, text) => {
+  const n = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+};
+const pct = (x, d = 2) => (x == null || isNaN(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(d) + "%");
+const ymd = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+const START = "20250701";
+
+// Ken French daily layout: preamble, ",Name,..." header, YYYYMMDD rows in percent until a blank line.
+function parseKF(text) {
+  const lines = text.split(/\r?\n/);
+  const h = lines.findIndex((l) => l.startsWith(","));
+  if (h < 0) throw new Error("no header row");
+  const cols = lines[h].split(",").slice(1).map((c) => c.trim());
+  const dates = [], rows = [];
+  for (const l of lines.slice(h + 1)) {
+    if (!l.trim()) break;
+    const cells = l.split(",");
+    dates.push(cells[0].trim());
+    rows.push(cells.slice(1).map((c) => { const v = parseFloat(c); return v === -99.99 || v === -999 ? NaN : v / 100; }));
+  }
+  return { cols, dates, rows };
+}
+
+// The "## vw" or "## vwc" table of validation.md as objects keyed by header.
+function parseValidation(md, weighting) {
+  const lines = md.split(/\r?\n/);
+  const start = lines.findIndex((l) => l.trim() === `## ${weighting}`);
+  if (start < 0) return [];
+  const table = [];
+  for (const l of lines.slice(start + 1)) {
+    if (l.startsWith("## ")) break;
+    if (l.startsWith("|")) table.push(l.split("|").slice(1, -1).map((c) => c.trim()));
+  }
+  const [head, , ...body] = table;
+  return body.map((r) => Object.fromEntries(head.map((k, i) => [k, r[i]])));
+}
+
+async function get(url) {
+  const r = await fetch(url, { cache: "no-cache" });
+  if (!r.ok) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { status: r.status });
+  return r.text();
+}
+
+function chart(dates, cum) {
+  const wrap = el("div", { class: "chart" });
+  const n = cum.length, W = 1000, H = 100;
+  const lo = Math.min(0, ...cum), hi = Math.max(0, ...cum), pad = (hi - lo) * 0.06 || 0.01;
+  const y = (v) => H - ((v - lo + pad) / (hi - lo + 2 * pad)) * H;
+  const x = (i) => (n > 1 ? (i / (n - 1)) * W : W / 2);
+  const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img",
+    "aria-label": `Cumulative return ${pct(cum[n - 1], 1)} from ${ymd(dates[0])} to ${ymd(dates[n - 1])}` });
+  const line = (y0, stroke, w, dash) => svg.append(el("svg:line", { x1: 0, x2: W, y1: y0, y2: y0, stroke, "stroke-width": w,
+    "vector-effect": "non-scaling-stroke", ...(dash ? { "stroke-dasharray": dash } : {}) }));
+  line(y(hi), "var(--grid)", 1); line(y(lo), "var(--grid)", 1); line(y(0), "var(--text-secondary)", 1, "3 3");
+  svg.append(el("svg:path", { d: cum.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(2)}`).join(""),
+    fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
+  const hair = el("svg:line", { y1: 0, y2: H, stroke: "var(--text-secondary)", "stroke-width": 1, "vector-effect": "non-scaling-stroke", visibility: "hidden" });
+  svg.append(hair);
+  wrap.append(svg);
+  // the zero label always shows; the range ends only when they clear it
+  for (const v of [0, ...[hi, lo].filter((v) => Math.abs(y(v) - y(0)) > 14)]) wrap.append(el("div", { class: "ylab", style: `top:${(y(v) / H) * 100}%` }, pct(v, 0)));
+  const tip = el("div", { class: "tip", hidden: "" });
+  wrap.append(tip);
+  const xl = el("div", { class: "xlab" });
+  xl.append(el("span", {}, ymd(dates[0])), el("span", {}, ymd(dates[n - 1])));
+  wrap.append(xl);
+  const move = (e) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))));
+    hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("b", {}, pct(cum[i])), document.createTextNode(" " + ymd(dates[i])));
+    tip.hidden = false;
+    const px = (x(i) / W) * r.width;
+    tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), r.width - tip.offsetWidth) + "px";
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  return wrap;
+}
+
+function tile(label, big, sub) {
+  const t = el("div", { class: "tile" });
+  t.append(el("div", { class: "muted" }, label), el("div", { class: "big" }, big), el("div", { class: "muted" }, sub));
+  return t;
+}
+
+async function render() {
+  const [market, weighting] = (location.hash.slice(1) || "US/vw").split("/");
+  $("#market").value = market;
+  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === weighting));
+  for (const id of ["#msg", "#tiles", "#grid", "#val", "#valnote", "#links"]) $(id).replaceChildren();
+
+  const csvName = `${market}_factors_${weighting}_daily.csv`, valName = `${market}_validation.md`;
+  let kf;
+  try {
+    kf = parseKF(await get(`data/${csvName}`));
+  } catch (e) {
+    $("#msg").textContent = e.status === 404 ? `No published factors for ${market} yet.` : `Could not load ${csvName}: ${e.message}`;
+    return;
+  }
+  let val = [];
+  try { val = parseValidation(await get(`data/${valName}`), weighting); } catch (e) { if (e.status !== 404) console.warn(e); }
+
+  const keep = kf.dates.map((d, i) => [d, i]).filter(([d]) => d >= START);
+  const dates = keep.map(([d]) => d), last = dates[dates.length - 1], month = last.slice(0, 6);
+  const factors = kf.cols.map((c, j) => ({ name: c, r: keep.map(([, i]) => kf.rows[i][j]) })).filter((f) => f.name !== "RF");
+  const kfLast = val.filter((v) => v.benchmark.startsWith("KF")).map((v) => v.last).sort().pop();
+  const aqrLast = val.filter((v) => v.benchmark.startsWith("AQR")).map((v) => v.last).sort().pop();
+  const ahead = kfLast ? dates.filter((d) => ymd(d) > kfLast).length : null;
+
+  $("#tiles").append(
+    tile("Data through", ymd(last), `${dates.length} trading days since ${ymd(dates[0])}`),
+    tile("Ahead of Ken French", ahead == null ? "–" : `${ahead} trading days`, kfLast ? `Ken French data ends ${kfLast}` : "no validation published"),
+    tile("AQR data ends", aqrLast || "–", val.filter((v) => v.benchmark.startsWith("AQR")).map((v) => `${v.factor} to ${v.last}`).join(", ")),
+  );
+
+  for (const f of factors) {
+    let c = 1, mtd = 1;
+    const cum = f.r.map((r, i) => { if (!isNaN(r)) { c *= 1 + r; if (dates[i].startsWith(month)) mtd *= 1 + r; } return c - 1; });
+    const v = val.find((x) => x.factor === f.name);
+    const card = el("div", { class: "card" });
+    const h = el("h3", {}, f.name);
+    h.append(el("span", { class: "muted" }, v ? `${v.benchmark} · corr ${v["daily corr"]}` : "no benchmark"));
+    const stats = el("div", { class: "stats" });
+    for (const [k, x] of [[`Day ${ymd(last).slice(5)}`, f.r[f.r.length - 1]], ["Month to date", mtd - 1], ["Since Jul 2025", c - 1]]) {
+      const s = el("div", { class: "muted" }, k);
+      s.prepend(el("b", { style: "color:var(--text-primary)" }, pct(x)));
+      stats.append(s);
+    }
+    card.append(h, stats, chart(dates, cum));
+    $("#grid").append(card);
+  }
+
+  if (val.length) {
+    const cols = ["factor", "benchmark", "daily corr", "monthly corr", "TE % ann", "days", "first", "last"];
+    const thead = el("tr");
+    cols.forEach((c) => thead.append(el("th", { scope: "col" }, c === "last" ? "benchmark last" : c)));
+    $("#val").append(thead);
+    for (const v of val) {
+      const tr = el("tr");
+      cols.forEach((c) => tr.append(el("td", {}, v[c] ?? "")));
+      $("#val").append(tr);
+    }
+    $("#valnote").textContent = `Daily ${weighting} returns on the days both series have. Benchmark last is the last day the benchmark covers.`;
+  } else {
+    $("#valnote").textContent = "No validation published for this market yet.";
+  }
+
+  const links = $("#links");
+  links.append("Files: ");
+  for (const name of [`${market}_factors_vw_daily.csv`, `${market}_factors_vwc_daily.csv`, valName, `${market}_coverage.md`]) {
+    links.append(el("a", { href: `data/${name}` }, name), " · ");
+  }
+  links.append(el("a", { href: "https://github.com/xang1234/factors" }, "method and code"));
+}
+
+$("#market").addEventListener("change", (e) => { location.hash = `${e.target.value}/${location.hash.split("/")[1] || "vw"}`; });
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  location.hash = `${$("#market").value}/${b.dataset.w}`;
+}));
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>

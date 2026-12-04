@@ -1,0 +1,46 @@
+# Deploys site/ to GitHub Pages with the latest-daily release assets copied into site/data/.
+# Release download URLs redirect without CORS headers, so the page reads same-origin copies.
+# factors-ops sends the factors-published dispatch after each publish.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/pages.yml]
+  repository_dispatch:
+    types: [factors-published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Copy the latest-daily release into site/data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-daily -R "$GITHUB_REPOSITORY" > /dev/null; then
+            gh release download latest-daily -R "$GITHUB_REPOSITORY" --dir site/data
+          else
+            echo "::warning::no latest-daily release yet; deploying the page without data"
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
