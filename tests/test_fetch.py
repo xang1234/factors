@@ -862,7 +862,8 @@ def test_the_symbols_each_batch_left_out_are_asked_again_together_after_the_last
     out L0, in the first, and L1, in the third, each time it is asked (a throttle, or lines it
     dropped). Before unit 7c each batch asked its own again through every pause, 10, 20 and 40
     seconds a batch; now the two are asked once more after the last batch, together, after one
-    wait. Two of three hundred lacking the session pass the night."""
+    wait. Two of three hundred lacking the session pass the night. FACTORS_PAUSE (factors-ops's
+    trial of 2 seconds on JP) changes only the pause after each batch, not that wait."""
     days = pd.bdate_range("2025-08-01", periods=5)
     rows = _bars(days, np.arange(10.0, 15.0), np.arange(10.0, 15.0))
     syms = [f"S{i:03d}" for i in range(298)]
@@ -874,6 +875,13 @@ def test_the_symbols_each_batch_left_out_are_asked_again_together_after_the_last
     yf.fetch_prices(syms, days[-1], night=pd.Timestamp("2025-08-11"))
     assert len(calls) == 4 and calls[-1] == ("L0", "L1") and slept == [5.0] * 5, (calls[3:], slept)  # three batches' pauses, one wait, one more pause
     assert yf.load_prices(["L0", "S000"]).groupby("symbol")["date"].max().to_dict() == {"L0": days[-2], "S000": days[-1]}
+    _cache(tmp_path / "two", {s: rows.iloc[:-1] for s in syms})
+    calls = _yahoo_answers(monkeypatch, tmp_path / "two", lambda symbols, start: {s: rows for s in symbols if s not in ("L0", "L1")})
+    monkeypatch.setattr(yf.time, "sleep", slept.append)
+    monkeypatch.setenv("FACTORS_PAUSE", "2")
+    slept.clear()
+    yf.fetch_prices(syms, days[-1], night=pd.Timestamp("2025-08-11"))
+    assert len(calls) == 4 and slept == [2.0, 2.0, 2.0, 5.0, 2.0], slept
 
 
 def test_an_old_listing_copys_symbol_yahoo_has_never_priced_is_asked_weekly_not_nightly(monkeypatch, tmp_path):

@@ -81,7 +81,7 @@ def last_kept(asof: pd.Timestamp) -> pd.Timestamp:
 WEEKLY = 2  # Wednesday: the night a weekly fetch asks the old listing copies' symbols Yahoo has never priced
 
 
-def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float = 5.0, current=None, night: pd.Timestamp | None = None,
+def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float | None = None, current=None, night: pd.Timestamp | None = None,
                  market: str | None = None, log=None, boards: dict | None = None, weekly: bool = False) -> None:
     """Uncached symbols in full, in passes until one recovers nothing: download() reports a
     throttled ticker as empty, and V and XOM were lost that way. Cached ones that traded lately,
@@ -91,7 +91,8 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
     refetched in full, and so is a file without volume, once, and one the cache lost whose bars
     the market's store knows (`market`, stamps). Only bars dated by `through` (settled) are kept: a
     later one is a session still forming, and the overlap of the next fetch replaces one an
-    earlier fetch kept. No answer deletes a kept bar.
+    earlier fetch kept. No answer deletes a kept bar. Each batch is followed by `pause` seconds,
+    by default FACTORS_PAUSE's, else 5 (factors-ops tries 2 on JP, unit 7c).
 
     The night is judged once the rest is fetched (judge), each board of tonight's listing
     (`boards`, symbol -> board) on its own: it fails when more than HALTED of a board's listed
@@ -113,6 +114,7 @@ def fetch_prices(symbols, through: pd.Timestamp, batch: int = 100, pause: float 
     is), for every bar of a file new tonight, as the store's stamps have it for a bar a lost file
     held."""
     night = pd.offsets.BDay().rollforward((night if night is not None else pd.Timestamp.now()).normalize())
+    pause = float(os.environ.get("FACTORS_PAUSE") or 5.0) if pause is None else pause
     listed = set(symbols if current is None else current)
     known = _known(market)
     book = json.loads(log.read_text()) if log is not None and log.exists() else None
