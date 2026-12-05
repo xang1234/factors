@@ -15,24 +15,30 @@
   color-scheme: light;
   --surface-0: #f6f6f4;
   --surface-1: #ffffff;
+  --surface-2: #f0f0ed;
   --border: #e2e2de;
   --grid: #ececea;
   --text-primary: #191919;
   --text-secondary: #666666;
   --series-1: #257de0;
   --accent: #1b64be;
+  --pos: #1f9d55;
+  --neg: #d64545;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --surface-0: #111111;
     --surface-1: #191919;
+    --surface-2: #222222;
     --border: #2e2e2e;
     --grid: #2a2a2a;
     --text-primary: #efefef;
     --text-secondary: #9c9c9c;
     --series-1: #338ced;
     --accent: #6aabf1;
+    --pos: #3cc47a;
+    --neg: #f06a6a;
   }
 }
 * { box-sizing: border-box; }
@@ -43,46 +49,77 @@ body {
 }
 main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
 h1 { font-size: 1.4rem; margin: 0; }
-h2 { font-size: 1.05rem; margin: 32px 0 10px; }
+h2 { font-size: 1.05rem; margin: 28px 0 10px; }
 a { color: var(--accent); }
 .muted { color: var(--text-secondary); }
 header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
-.controls { display: flex; gap: 8px; flex-wrap: wrap; }
-select, .seg button {
-  font: inherit; color: var(--text-primary); background: var(--surface-1);
-  border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; min-height: 36px;
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 18px; }
+.group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; color: var(--text-primary); cursor: pointer; }
+.seg { display: inline-flex; flex-wrap: wrap; }
+.seg button {
+  background: var(--surface-1); border: 1px solid var(--border); border-left-width: 0; border-radius: 0;
+  padding: 6px 11px; min-height: 36px; white-space: nowrap;
 }
-.seg { display: inline-flex; }
-.seg button { border-radius: 0; cursor: pointer; }
-.seg button:first-child { border-radius: 6px 0 0 6px; }
-.seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg button:first-child { border-left-width: 1px; border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
 .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.seg.small button { padding: 3px 9px; min-height: 30px; font-size: .85rem; }
+.flag { font-size: 1.15em; margin-right: 5px; vertical-align: -1px; }
+.markets button { padding: 6px 12px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-top: 22px; }
+.tabs button {
+  background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; margin-bottom: -1px;
+  color: var(--text-secondary); font-weight: 550;
+}
+.tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 18px; }
 .tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 .tile .big { font-size: 1.9rem; font-weight: 650; line-height: 1.1; }
+.range { font-size: .85rem; }
+.range button.link { background: none; border: 0; color: var(--accent); padding: 0 0 0 6px; text-decoration: underline; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.grid.single { grid-template-columns: 1fr; }
 .card h3 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; gap: 8px; }
 .card h3 .muted { font-weight: 400; font-size: .8rem; text-align: right; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; font-size: .8rem; }
-.stats b { display: block; font-size: 1rem; }
-.chart { position: relative; height: 130px; margin-left: 44px; touch-action: pan-y; }
-.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.single .stats { grid-template-columns: repeat(3, minmax(0, 160px)); }
+.stats b { display: block; font-size: 1rem; color: var(--text-primary); }
+.chart { position: relative; height: 130px; margin-left: 44px; touch-action: pan-y; user-select: none; }
+.single .chart { height: 230px; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; cursor: crosshair; }
 .chart .ylab { position: absolute; left: -46px; width: 40px; text-align: right; font-size: .7rem; color: var(--text-secondary); transform: translateY(-50%); }
-.chart .xlab { display: flex; justify-content: space-between; font-size: .7rem; color: var(--text-secondary); margin-top: 2px; }
+.chart .xlab { position: relative; height: 1.2em; font-size: .7rem; color: var(--text-secondary); margin-top: 2px; }
+.chart .xlab span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.chart .xlab span:first-child { transform: none; }
+.chart .xlab span:last-child { transform: translateX(-100%); }
 .tip {
   position: absolute; top: -6px; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
-  border-radius: 6px; padding: 3px 7px; font-size: .75rem; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / .12);
+  border-radius: 6px; padding: 3px 7px; font-size: .75rem; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / .12); z-index: 1;
 }
 .tip b { font-size: .85rem; }
 .table-wrap { overflow-x: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; font-size: .85rem; }
 th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
-th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface-1); }
+#val th:nth-child(2), #val td:nth-child(2) { text-align: left; }
 th { color: var(--text-secondary); font-weight: 500; }
 tr:last-child td { border-bottom: 0; }
+td.heat { font-variant-numeric: tabular-nums; }
+.more { margin-top: 10px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px; }
+.note { font-size: .8rem; margin: 6px 0 0; }
 #msg:empty { display: none; }
 #msg { margin-top: 18px; padding: 14px; border: 1px dashed var(--border); border-radius: 10px; }
 footer { margin-top: 32px; font-size: .8rem; }
+@media (max-width: 600px) {
+  .hint { display: none; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { padding: 10px; }
+  .tile .big { font-size: 1.25rem; }
+  .tile:last-child { grid-column: 1 / -1; }
+  .markets button { padding: 6px 8px; }
+  .markets .flag { margin-right: 3px; }
+}
 </style>
 </head>
 <body>
@@ -92,17 +129,9 @@ footer { margin-top: 32px; font-size: .8rem; }
       <h1>Daily factor returns</h1>
       <div class="muted">Fama-French style factors from free data, published before Ken French.</div>
     </div>
-    <div class="controls">
-      <label class="muted" for="market" hidden>Market</label>
-      <select id="market" aria-label="Market">
-        <option value="US">United States</option>
-        <option value="JP">Japan</option>
-        <option value="HK">Hong Kong</option>
-        <option value="SG">Singapore</option>
-        <option value="KR">South Korea</option>
-        <option value="TW">Taiwan</option>
-      </select>
-      <div class="seg" role="group" aria-label="Weighting">
+    <div class="group">
+      <div class="seg markets" id="markets" role="group" aria-label="Market"></div>
+      <div class="seg" id="weights" role="group" aria-label="Weighting">
         <button data-w="vw" title="Value weights">vw</button>
         <button data-w="vwc" title="Value weights capped at the NYSE 80th percentile">vwc</button>
       </div>
@@ -112,12 +141,45 @@ footer { margin-top: 32px; font-size: .8rem; }
   <div id="msg" role="status"></div>
   <section id="tiles" class="tiles" aria-label="Summary"></section>
 
-  <h2>Cumulative return since July 2025</h2>
-  <div id="grid" class="grid"></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="charts">Charts</button>
+    <button role="tab" data-tab="table">Table</button>
+  </div>
 
-  <h2>Validation against Ken French and AQR</h2>
-  <p class="muted" id="valnote"></p>
-  <div class="table-wrap"><table id="val"></table></div>
+  <div class="bar">
+    <div class="group">
+      <div class="seg small" id="presets" role="group" aria-label="Date range">
+        <button data-p="1">1M</button><button data-p="3">3M</button><button data-p="6">6M</button><button data-p="ytd">YTD</button><button data-p="all">All</button>
+      </div>
+      <span class="range muted" id="range"></span>
+    </div>
+    <div class="seg small" id="layout" role="group" aria-label="Layout">
+      <button data-l="grid" title="Grid">▦ Grid</button>
+      <button data-l="single" title="One factor per row">☰ Single column</button>
+    </div>
+  </div>
+
+  <section id="charts">
+    <h2 id="charttitle"></h2>
+    <div id="grid" class="grid"></div>
+    <h2>Validation against the benchmarks</h2>
+    <p class="muted" id="valnote"></p>
+    <div class="table-wrap"><table id="val"></table></div>
+  </section>
+
+  <section id="table" hidden>
+    <h2 id="sumtitle"></h2>
+    <div class="table-wrap"><table id="sum"></table></div>
+    <p class="note muted">Annualized over 252 trading days. t is the mean daily return over its standard error.</p>
+    <div class="bar">
+      <h2 style="margin:0">Returns</h2>
+      <div class="seg small" id="freq" role="group" aria-label="Frequency">
+        <button data-f="daily">Daily</button><button data-f="monthly">Monthly</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top:10px"><table id="rets"></table></div>
+    <button class="more" id="more" hidden></button>
+  </section>
 
   <footer class="muted" id="links"></footer>
 </main>
@@ -125,6 +187,7 @@ footer { margin-top: 32px; font-size: .8rem; }
 <script>
 // ponytail: plain SVG small multiples, no chart lib; one series per chart needs nothing more.
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
 const el = (tag, attrs = {}, text) => {
   const n = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -134,6 +197,8 @@ const el = (tag, attrs = {}, text) => {
 const pct = (x, d = 2) => (x == null || isNaN(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(d) + "%");
 const ymd = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
 const START = "20250701";
+const MARKETS = [["US", "🇺🇸", "United States"], ["JP", "🇯🇵", "Japan"], ["HK", "🇭🇰", "Hong Kong"],
+                 ["SG", "🇸🇬", "Singapore"], ["KR", "🇰🇷", "South Korea"], ["TW", "🇹🇼", "Taiwan"]];
 
 // Ken French daily layout: preamble, ",Name,..." header, YYYYMMDD rows in percent until a blank line.
 function parseKF(text) {
@@ -171,41 +236,90 @@ async function get(url) {
   return r.text();
 }
 
-function chart(dates, cum) {
+// State: market, weighting, tab and layout live in the hash (#US/vw/charts/grid); the zoom is a
+// date range shared by every chart and the table, kept across markets.
+let D = null;          // the loaded market: { key, dates, factors: [{ name, r }], val }
+let zoom = null;       // [fromDate, toDate] or null for everything
+let freq = "daily", showAll = false;
+const state = () => {
+  const [market = "US", w = "vw", tab = "charts", layout = "grid"] = location.hash.slice(1).split("/");
+  return { market, w, tab, layout };
+};
+const go = (patch) => { const s = { ...state(), ...patch }; location.hash = `${s.market}/${s.w}/${s.tab}/${s.layout}`; };
+
+function span() {
+  const { dates } = D;
+  let i0 = 0, i1 = dates.length - 1;
+  if (zoom) {
+    i0 = Math.max(0, dates.findIndex((d) => d >= zoom[0]));
+    const j = dates.findLastIndex((d) => d <= zoom[1]);
+    i1 = j < 0 ? i1 : j;
+    if (i1 - i0 < 2) { zoom = null; i0 = 0; i1 = dates.length - 1; }
+  }
+  return [i0, i1];
+}
+const setZoom = (z) => { zoom = z; showAll = false; draw(); };
+
+function chart(name, dates, r, tall) {
   const wrap = el("div", { class: "chart" });
+  let c = 1;
+  const cum = r.map((x) => { if (!isNaN(x)) c *= 1 + x; return c - 1; });
   const n = cum.length, W = 1000, H = 100;
   const lo = Math.min(0, ...cum), hi = Math.max(0, ...cum), pad = (hi - lo) * 0.06 || 0.01;
   const y = (v) => H - ((v - lo + pad) / (hi - lo + 2 * pad)) * H;
   const x = (i) => (n > 1 ? (i / (n - 1)) * W : W / 2);
   const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img",
-    "aria-label": `Cumulative return ${pct(cum[n - 1], 1)} from ${ymd(dates[0])} to ${ymd(dates[n - 1])}` });
-  const line = (y0, stroke, w, dash) => svg.append(el("svg:line", { x1: 0, x2: W, y1: y0, y2: y0, stroke, "stroke-width": w,
+    "aria-label": `${name} cumulative return ${pct(cum[n - 1], 1)} from ${ymd(dates[0])} to ${ymd(dates[n - 1])}` });
+  const line = (y0, stroke, dash) => svg.append(el("svg:line", { x1: 0, x2: W, y1: y0, y2: y0, stroke, "stroke-width": 1,
     "vector-effect": "non-scaling-stroke", ...(dash ? { "stroke-dasharray": dash } : {}) }));
-  line(y(hi), "var(--grid)", 1); line(y(lo), "var(--grid)", 1); line(y(0), "var(--text-secondary)", 1, "3 3");
-  svg.append(el("svg:path", { d: cum.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(2)}`).join(""),
-    fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
+  line(y(hi), "var(--grid)"); line(y(lo), "var(--grid)"); line(y(0), "var(--text-secondary)", "3 3");
+  const pts = cum.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(2)}`);
+  svg.append(el("svg:path", { d: `M${pts.join("L")}L${W},${y(0)}L0,${y(0)}Z`, fill: "var(--series-1)", opacity: 0.08 }));
+  svg.append(el("svg:path", { d: `M${pts.join("L")}`, fill: "none", stroke: "var(--series-1)", "stroke-width": 2,
+    "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
+  const sel = el("svg:rect", { y: 0, height: H, fill: "var(--accent)", opacity: 0.15, visibility: "hidden" });
   const hair = el("svg:line", { y1: 0, y2: H, stroke: "var(--text-secondary)", "stroke-width": 1, "vector-effect": "non-scaling-stroke", visibility: "hidden" });
-  svg.append(hair);
+  svg.append(sel, hair);
   wrap.append(svg);
   // the zero label always shows; the range ends only when they clear it
-  for (const v of [0, ...[hi, lo].filter((v) => Math.abs(y(v) - y(0)) > 14)]) wrap.append(el("div", { class: "ylab", style: `top:${(y(v) / H) * 100}%` }, pct(v, 0)));
+  for (const v of [0, ...[hi, lo].filter((v) => Math.abs(y(v) - y(0)) > (tall ? 8 : 14))]) {
+    wrap.append(el("div", { class: "ylab", style: `top:${(y(v) / H) * 100}%` }, pct(v, 0)));
+  }
   const tip = el("div", { class: "tip", hidden: "" });
   wrap.append(tip);
   const xl = el("div", { class: "xlab" });
-  xl.append(el("span", {}, ymd(dates[0])), el("span", {}, ymd(dates[n - 1])));
+  const ticks = tall && n > 8 ? [0, 1, 2, 3, 4].map((k) => Math.round((k * (n - 1)) / 4)) : [0, n - 1];
+  for (const i of ticks) xl.append(el("span", { style: `left:${(x(i) / W) * 100}%` }, ymd(dates[i])));
   wrap.append(xl);
-  const move = (e) => {
-    const r = svg.getBoundingClientRect();
-    const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1))));
+
+  const at = (e) => { const b = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round(((e.clientX - b.left) / b.width) * (n - 1)))); };
+  let from = null;
+  const show = (e) => {
+    const i = at(e), b = svg.getBoundingClientRect();
     hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
-    tip.replaceChildren(el("b", {}, pct(cum[i])), document.createTextNode(" " + ymd(dates[i])));
+    tip.replaceChildren(el("b", {}, pct(cum[i])), document.createTextNode(` ${ymd(dates[i])} · day ${pct(r[i])}`));
     tip.hidden = false;
-    const px = (x(i) / W) * r.width;
-    tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), r.width - tip.offsetWidth) + "px";
+    const px = (x(i) / W) * b.width;
+    tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), b.width - tip.offsetWidth) + "px";
+    if (from != null) {
+      sel.setAttribute("x", x(Math.min(from, i))); sel.setAttribute("width", Math.abs(x(i) - x(from)));
+      sel.setAttribute("visibility", "visible");
+    }
   };
-  svg.addEventListener("pointermove", move);
-  svg.addEventListener("pointerdown", move);
-  svg.addEventListener("pointerleave", () => { hair.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  // drag with a mouse to zoom every chart to that span; a touch only reads values, so the page still scrolls
+  svg.addEventListener("pointerdown", (e) => {
+    show(e);
+    if (e.pointerType === "mouse" && e.button === 0) { from = at(e); svg.setPointerCapture(e.pointerId); }
+  });
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerup", (e) => {
+    if (from == null) return;
+    const a = Math.min(from, at(e)), b = Math.max(from, at(e));
+    from = null; sel.setAttribute("visibility", "hidden");
+    if (b - a >= 3) setZoom([dates[a], dates[b]]);
+  });
+  svg.addEventListener("pointerleave", () => { if (from == null) { hair.setAttribute("visibility", "hidden"); tip.hidden = true; } });
+  svg.addEventListener("dblclick", () => setZoom(null));
   return wrap;
 }
 
@@ -215,79 +329,190 @@ function tile(label, big, sub) {
   return t;
 }
 
-async function render() {
-  const [market, weighting] = (location.hash.slice(1) || "US/vw").split("/");
-  $("#market").value = market;
-  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === weighting));
-  for (const id of ["#msg", "#tiles", "#grid", "#val", "#valnote", "#links"]) $(id).replaceChildren();
+const compound = (r) => r.reduce((c, x) => (isNaN(x) ? c : c * (1 + x)), 1) - 1;
+function metrics(r) {
+  const v = r.filter((x) => !isNaN(x)), n = v.length;
+  const mean = v.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+  let c = 1, peak = 1, dd = 0;
+  for (const x of v) { c *= 1 + x; peak = Math.max(peak, c); dd = Math.min(dd, c / peak - 1); }
+  return { total: c - 1, ann: c ** (252 / n) - 1, vol: sd * Math.sqrt(252), t: (mean / sd) * Math.sqrt(n), dd };
+}
+const heat = (x, scale) => {
+  const td = el("td", { class: "heat" }, pct(x));
+  if (!isNaN(x) && x) {
+    const a = Math.min(1, Math.abs(x) / scale) * 38;
+    td.style.background = `color-mix(in srgb, var(${x > 0 ? "--pos" : "--neg"}) ${a.toFixed(0)}%, transparent)`;
+  }
+  return td;
+};
 
-  const csvName = `${market}_factors_${weighting}_daily.csv`, valName = `${market}_validation.md`;
+async function load() {
+  const { market, w } = state();
+  const key = `${market}/${w}`;
+  if (D?.key === key) return true;
+  $("#msg").replaceChildren();
+  const csvName = `${market}_factors_${w}_daily.csv`;
   let kf;
   try {
     kf = parseKF(await get(`data/${csvName}`));
   } catch (e) {
+    D = null;
     $("#msg").textContent = e.status === 404 ? `No published factors for ${market} yet.` : `Could not load ${csvName}: ${e.message}`;
-    return;
+    return false;
   }
   let val = [];
-  try { val = parseValidation(await get(`data/${valName}`), weighting); } catch (e) { if (e.status !== 404) console.warn(e); }
-
+  try { val = parseValidation(await get(`data/${market}_validation.md`), w); } catch (e) { if (e.status !== 404) console.warn(e); }
   const keep = kf.dates.map((d, i) => [d, i]).filter(([d]) => d >= START);
-  const dates = keep.map(([d]) => d), last = dates[dates.length - 1], month = last.slice(0, 6);
   const factors = kf.cols.map((c, j) => ({ name: c, r: keep.map(([, i]) => kf.rows[i][j]) })).filter((f) => f.name !== "RF");
-  const kfLast = val.filter((v) => v.benchmark.startsWith("KF")).map((v) => v.last).sort().pop();
-  const aqrLast = val.filter((v) => v.benchmark.startsWith("AQR")).map((v) => v.last).sort().pop();
-  const ahead = kfLast ? dates.filter((d) => ymd(d) > kfLast).length : null;
+  D = { key, market, w, dates: keep.map(([d]) => d), factors, val };
+  return true;
+}
 
-  $("#tiles").append(
-    tile("Data through", ymd(last), `${dates.length} trading days since ${ymd(dates[0])}`),
-    tile("Ahead of Ken French", ahead == null ? "–" : `${ahead} trading days`, kfLast ? `Ken French data ends ${kfLast}` : "no validation published"),
-    tile("AQR data ends", aqrLast || "–", val.filter((v) => v.benchmark.startsWith("AQR")).map((v) => `${v.factor} to ${v.last}`).join(", ")),
+async function render() {
+  const s = state();
+  $$("#markets button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === s.market));
+  $$("#weights button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === s.w));
+  $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === s.tab));
+  $$("#layout button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.l === s.layout));
+  $("#layout").style.visibility = s.tab === "charts" ? "visible" : "hidden";
+  $("#charts").hidden = s.tab !== "charts";
+  $("#table").hidden = s.tab !== "table";
+  if (!(await load())) { for (const id of ["#tiles", "#grid", "#val", "#valnote", "#sum", "#rets", "#links", "#range"]) $(id).replaceChildren(); return; }
+  draw();
+}
+
+function draw() {
+  const s = state(), { market, dates, factors, val } = D;
+  const [, flag, country] = MARKETS.find(([m]) => m === market);
+  const [i0, i1] = span(), sub = dates.slice(i0, i1 + 1);
+  const end = dates[i1], month = end.slice(0, 6), last = dates[dates.length - 1];
+  const label = zoom ? "In range" : "Since Jul 2025";
+  const title = zoom ? `${ymd(sub[0])} → ${ymd(end)}` : "since July 2025";
+
+  const kfLast = val.filter((v) => v.benchmark.startsWith("KF")).map((v) => v.last).sort().pop();
+  const aqr = val.filter((v) => v.benchmark.startsWith("AQR"));
+  const ahead = kfLast ? dates.filter((d) => ymd(d) > kfLast).length : null;
+  $("#tiles").replaceChildren(
+    tile(`${flag} ${country} · data through`, ymd(last), `${dates.length} trading days since ${ymd(dates[0])}`),
+    tile("Ahead of Ken French", ahead == null ? "–" : `${ahead} trading days`, kfLast ? `Ken French data ends ${kfLast}` : "no Ken French file for this market"),
+    tile("AQR data ends", aqr.map((v) => v.last).sort().pop() || "–", aqr.map((v) => `${v.factor} to ${v.last}`).join(", ") || "no AQR file for this market"),
   );
 
+  $$("#presets button").forEach((b) => b.setAttribute("aria-pressed", false));
+  if (!zoom) $('#presets [data-p="all"]').setAttribute("aria-pressed", true);
+  const range = $("#range");
+  range.replaceChildren(`${sub.length} days, ${ymd(sub[0])} → ${ymd(end)}`);
+  if (zoom) { const b = el("button", { class: "link" }, "reset zoom"); b.onclick = () => setZoom(null); range.append(" ", b); }
+  else range.append(el("span", { class: "hint" }, " · drag across a chart to zoom, double-click to reset"));
+
+  // charts
+  $("#charttitle").textContent = `${flag} ${country}: cumulative return, ${title}`;
+  const grid = $("#grid");
+  grid.className = s.layout === "single" ? "grid single" : "grid";
+  grid.replaceChildren();
   for (const f of factors) {
-    let c = 1, mtd = 1;
-    const cum = f.r.map((r, i) => { if (!isNaN(r)) { c *= 1 + r; if (dates[i].startsWith(month)) mtd *= 1 + r; } return c - 1; });
+    const r = f.r.slice(i0, i1 + 1);
     const v = val.find((x) => x.factor === f.name);
     const card = el("div", { class: "card" });
     const h = el("h3", {}, f.name);
     h.append(el("span", { class: "muted" }, v ? `${v.benchmark} · corr ${v["daily corr"]}` : "no benchmark"));
     const stats = el("div", { class: "stats" });
-    for (const [k, x] of [[`Day ${ymd(last).slice(5)}`, f.r[f.r.length - 1]], ["Month to date", mtd - 1], ["Since Jul 2025", c - 1]]) {
-      const s = el("div", { class: "muted" }, k);
-      s.prepend(el("b", { style: "color:var(--text-primary)" }, pct(x)));
-      stats.append(s);
+    const mtd = compound(f.r.slice(0, i1 + 1).filter((_, i) => dates[i].startsWith(month)));
+    for (const [k, x] of [[`Day ${ymd(end).slice(5)}`, f.r[i1]], ["Month to date", mtd], [label, compound(r)]]) {
+      const st = el("div", { class: "muted" }, k);
+      st.prepend(el("b", {}, pct(x)));
+      stats.append(st);
     }
-    card.append(h, stats, chart(dates, cum));
-    $("#grid").append(card);
+    card.append(h, stats, chart(f.name, sub, r, s.layout === "single"));
+    grid.append(card);
   }
 
+  const vt = $("#val");
+  vt.replaceChildren();
   if (val.length) {
     const cols = ["factor", "benchmark", "daily corr", "monthly corr", "TE % ann", "days", "first", "last"];
-    const thead = el("tr");
-    cols.forEach((c) => thead.append(el("th", { scope: "col" }, c === "last" ? "benchmark last" : c)));
-    $("#val").append(thead);
-    for (const v of val) {
-      const tr = el("tr");
-      cols.forEach((c) => tr.append(el("td", {}, v[c] ?? "")));
-      $("#val").append(tr);
-    }
-    $("#valnote").textContent = `Daily ${weighting} returns on the days both series have. Benchmark last is the last day the benchmark covers.`;
+    const head = el("tr");
+    cols.forEach((c) => head.append(el("th", { scope: "col" }, c === "last" ? "benchmark last" : c)));
+    vt.append(head);
+    for (const v of val) { const tr = el("tr"); cols.forEach((c) => tr.append(el("td", {}, v[c] ?? ""))); vt.append(tr); }
+    $("#valnote").textContent = `Daily ${s.w} returns on the days both series have, over the whole sample. Benchmark last is the last day the benchmark covers.`;
   } else {
     $("#valnote").textContent = "No validation published for this market yet.";
   }
 
+  // table: summary over the range, then daily or monthly returns, newest first
+  $("#sumtitle").textContent = `${flag} ${country}: ${title}`;
+  const sum = $("#sum");
+  sum.replaceChildren();
+  const sh = el("tr");
+  ["factor", `day ${ymd(end).slice(5)}`, "month to date", "total", "ann. return", "ann. vol", "t", "max drawdown", "benchmark corr"]
+    .forEach((c) => sh.append(el("th", { scope: "col" }, c)));
+  sum.append(sh);
+  for (const f of factors) {
+    const r = f.r.slice(i0, i1 + 1), m = metrics(r), v = val.find((x) => x.factor === f.name);
+    const tr = el("tr");
+    tr.append(el("td", {}, f.name), heat(f.r[i1], 0.02),
+      heat(compound(f.r.slice(0, i1 + 1).filter((_, i) => dates[i].startsWith(month))), 0.05),
+      heat(m.total, 0.25), el("td", {}, pct(m.ann, 1)), el("td", {}, (m.vol * 100).toFixed(1) + "%"),
+      el("td", {}, isFinite(m.t) ? m.t.toFixed(2) : "–"), el("td", {}, pct(m.dd, 1)), el("td", {}, v ? v["daily corr"] : "–"));
+    sum.append(tr);
+  }
+
+  $$("#freq button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.f === freq));
+  const rows = [];
+  if (freq === "daily") {
+    for (let i = i1; i >= i0; i--) rows.push([ymd(dates[i]), factors.map((f) => f.r[i])]);
+  } else {
+    const months = [...new Set(sub.map((d) => d.slice(0, 6)))].reverse();
+    for (const mo of months) {
+      const idx = sub.map((d, k) => [d, k + i0]).filter(([d]) => d.startsWith(mo)).map(([, i]) => i);
+      rows.push([`${mo.slice(0, 4)}-${mo.slice(4)}`, factors.map((f) => compound(idx.map((i) => f.r[i])))]);
+    }
+  }
+  const rt = $("#rets");
+  rt.replaceChildren();
+  const rh = el("tr");
+  [freq === "daily" ? "date" : "month", ...factors.map((f) => f.name)].forEach((c) => rh.append(el("th", { scope: "col" }, c)));
+  rt.append(rh);
+  const cap = showAll ? rows.length : 30, scale = freq === "daily" ? 0.02 : 0.06;
+  for (const [d, xs] of rows.slice(0, cap)) {
+    const tr = el("tr");
+    tr.append(el("td", {}, d), ...xs.map((x) => heat(x, scale)));
+    rt.append(tr);
+  }
+  const more = $("#more");
+  more.hidden = rows.length <= cap;
+  more.textContent = `Show all ${rows.length} ${freq === "daily" ? "days" : "months"}`;
+
   const links = $("#links");
-  links.append("Files: ");
-  for (const name of [`${market}_factors_vw_daily.csv`, `${market}_factors_vwc_daily.csv`, valName, `${market}_coverage.md`]) {
+  links.replaceChildren("Files: ");
+  for (const name of [`${market}_factors_vw_daily.csv`, `${market}_factors_vwc_daily.csv`, `${market}_corrections.csv`, `${market}_validation.md`, `${market}_coverage.md`]) {
     links.append(el("a", { href: `data/${name}` }, name), " · ");
   }
   links.append(el("a", { href: "https://github.com/xang1234/factors" }, "method and code"));
 }
 
-$("#market").addEventListener("change", (e) => { location.hash = `${e.target.value}/${location.hash.split("/")[1] || "vw"}`; });
-document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
-  location.hash = `${$("#market").value}/${b.dataset.w}`;
+for (const [m, flag, name] of MARKETS) {
+  const b = el("button", { "data-m": m, title: name });
+  b.append(el("span", { class: "flag", "aria-hidden": "true" }, flag), m);
+  b.onclick = () => go({ market: m });
+  $("#markets").append(b);
+}
+$$("#weights button").forEach((b) => (b.onclick = () => go({ w: b.dataset.w })));
+$$(".tabs button").forEach((b) => (b.onclick = () => go({ tab: b.dataset.tab })));
+$$("#layout button").forEach((b) => (b.onclick = () => go({ layout: b.dataset.l })));
+$$("#freq button").forEach((b) => (b.onclick = () => { freq = b.dataset.f; showAll = false; draw(); }));
+$("#more").onclick = () => { showAll = true; draw(); };
+$$("#presets button").forEach((b) => (b.onclick = () => {
+  if (!D) return;
+  const last = D.dates[D.dates.length - 1], p = b.dataset.p;
+  if (p === "all") return setZoom(null);
+  let from;
+  if (p === "ytd") from = `${last.slice(0, 4)}0101`;
+  else { const d = new Date(`${ymd(last)}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - Number(p)); from = d.toISOString().slice(0, 10).replaceAll("-", ""); }
+  setZoom([from, last]);
+  b.setAttribute("aria-pressed", true);
 }));
 addEventListener("hashchange", render);
 render();
