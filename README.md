@@ -64,12 +64,28 @@ Against Ken French and AQR, July 2025 to September 2026, daily (and monthly) cor
 | HK | 0.990 (0.991) | 0.666 (0.733) | 0.749 (0.704) | no benchmark | no benchmark | 0.880 (0.976) | no benchmark | 0.836 (0.864) | 0.916 (0.952) |
 | SG | 0.963 (0.992) | 0.623 (0.901) | 0.590 (0.550) | no benchmark | no benchmark | 0.788 (0.808) | no benchmark | 0.587 (0.514) | 0.434 (0.456) |
 
+Tracking error, the annualized volatility of our series minus the benchmark's, in percent. Correlation says the two move together; tracking error says how far apart they drift. At 0.95 correlation it is still about a third of the factor's own volatility, often as large as the premium:
+
+| market | MKT-RF | SMB | HML | RMW | CMA | UMD | STR | HML_DEVIL | BAB |
+|---|---|---|---|---|---|---|---|---|---|
+| US | 0.5 | 1.4 | 2.4 | 3.0 | 1.8 | 1.8 | 2.2 | 4.6 | 4.7 |
+| JP | 3.8 | 0.7 | 3.5 | 3.9 | 4.5 | 2.7 | no benchmark | 4.0 | 4.2 |
+| HK | 2.4 | 8.2 | 9.2 | no benchmark | no benchmark | 6.9 | no benchmark | 8.6 | 5.1 |
+| SG | 2.9 | 8.5 | 9.0 | no benchmark | no benchmark | 8.2 | no benchmark | 9.0 | 21.8 |
+
 Korea and Taiwan have no Ken French or AQR file of their own. They are checked against JKP's daily factors, whose files end in December 2025, so the overlap is July to December 2025: 123 trading days in Korea and 126 in Taiwan, 6 whole months. JKP sorts terciles each month with value weights capped at the NYSE 80th percentile, so the table compares our capped series (`vwc`). Daily (and monthly) correlations:
 
 | market | MKT-RF | SMB | HML | RMW | CMA | UMD | STR | HML_DEVIL | BAB |
 |---|---|---|---|---|---|---|---|---|---|
 | KR | 0.983 (0.997) | 0.942 (0.968) | 0.855 (0.859) | 0.861 (0.682) | 0.800 (0.950) | 0.933 (0.861) | 0.528 (0.912) | 0.910 (0.896) | 0.786 (0.909) |
 | TW | 0.970 (0.984) | 0.936 (0.981) | 0.928 (0.698) | 0.890 (0.885) | 0.911 (0.880) | 0.915 (0.828) | 0.709 (0.917) | 0.968 (0.880) | 0.818 (0.503) |
+
+Tracking error against JKP, annualized, in percent:
+
+| market | MKT-RF | SMB | HML | RMW | CMA | UMD | STR | HML_DEVIL | BAB |
+|---|---|---|---|---|---|---|---|---|---|
+| KR | 3.8 | 3.7 | 10.8 | 7.7 | 6.7 | 7.5 | 16.7 | 8.4 | 14.7 |
+| TW | 3.5 | 2.5 | 6.2 | 5.2 | 5.4 | 5.5 | 10.0 | 4.0 | 13.4 |
 
 Which to rely on:
 
