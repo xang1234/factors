@@ -1,7 +1,8 @@
 import numpy as np
+import pytest
 import pandas as pd
 
-from factors.betas import load_factors, regress
+from factors.betas import currency_of, fit, load_factors, regress
 
 COLS = ["Mkt-RF", "SMB", "HML"]
 
@@ -45,3 +46,23 @@ def test_load_factors_reads_the_rows_between_the_notes(tmp_path, monkeypatch):
     monkeypatch.setenv("FACTORS_OUTPUT", str(tmp_path))
     f = load_factors("jp", currency="jpy")
     assert list(f.columns) == ["Mkt-RF", "SMB", "RF"] and f.index[1] == pd.Timestamp("2025-07-02") and f.loc["2025-07-01", "SMB"] == 0.1363
+
+
+def test_missing_marker_cash_and_order(tmp_path, monkeypatch):
+    (tmp_path / "US").mkdir()
+    (tmp_path / "US" / "US_factors_vw_daily.csv").write_text(
+        "notes\n\n,Mkt-RF,RF\n20250701,   -99.99,    0.0100\n20250702,   0.5,    0.0100\n")
+    monkeypatch.setenv("FACTORS_OUTPUT", str(tmp_path))
+    assert load_factors("US")["Mkt-RF"].isna().iloc[0]  # the CSV's missing marker is no -99.99% return
+    f, rng = factors()
+    with pytest.raises(ValueError, match="never moves"):
+        regress(f["RF"].rename("CASH"), f, COLS)
+    y = (f["RF"] + f[COLS] @ [1.0, 0.0, 0.0] + rng.normal(0, 0.2, len(f))).rename("X")
+    r = regress(y[::-1], f, COLS + ["Mkt-RF"])  # newest first, a factor named twice
+    assert r["first"] < r["last"] and list(r["betas"]) == COLS
+
+
+def test_currency_follows_the_tickers():
+    assert [currency_of(t) for t in ("SPY", "7203.T", "2330.TW", "6488.TWO", "D05.SI")] == ["USD", "JPY", "TWD", "TWD", "SGD"]
+    with pytest.raises(ValueError, match="one currency"):
+        fit("JP", ["EWJ", "7203.T"])

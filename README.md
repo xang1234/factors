@@ -48,7 +48,7 @@ The server reads the release files above (cached 12 hours) and gives an agent th
 | tool | what |
 |---|---|
 | `factor_returns` | a market's daily or monthly factor returns as CSV, in percent, USD or local currency |
-| `factor_betas` | OLS betas, t-stats, R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV); `lag` for a US-listed ETF of an Asian market |
+| `factor_betas` | OLS betas, t-stats, R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV), against factors in the tickers' own currency (JPY for `7203.T`); `lag` for a US-listed ETF of an Asian market |
 | `factor_quality` | the market's validation report: correlation and tracking error against Ken French, AQR and JKP |
 
 The data start in July 2025: betas are reliable, premia and alphas are not, and each result says so in its notes. From a checkout, `uv run python -m factors betas US SPY IWM [--vwc] [--bab] [--lag]` prints the same betas as a table.

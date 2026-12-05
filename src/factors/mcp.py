@@ -21,10 +21,12 @@ server = MCPServer("factors", instructions=(
 @contextlib.contextmanager
 def told():
     """A bad argument, or the release out of reach, reaches the agent as its message; the server
-    masks any other exception."""
+    would otherwise mask it."""
     try:
         yield
-    except (ValueError, KeyError, OSError) as e:
+    except ToolError:
+        raise
+    except Exception as e:  # a bad date, ticker or download: the agent needs the reason to retry
         raise ToolError(str(e)) from e
 
 
@@ -41,10 +43,11 @@ def factor_returns(market: Market, weighting: Literal["vw", "vwc"] = "vw", curre
     end, or ask monthly, for more. A year and a half of data says little about a factor's premium.
     Returns CSV text, one row per date, after # lines of notes."""
     with told():
-        f = betas.load_factors(market, weighting, currency).loc[start:end]
+        f = betas.load_factors(market, weighting, currency)
+        f = f.loc[pd.Timestamp(start) if start else None:pd.Timestamp(end) if end else None]
     notes = [f"{market} {weighting} {currency} {frequency} factor returns, percent per period, simple returns"]
     if frequency == "monthly":
-        f = ((f / 100 + 1).resample("ME").prod() - 1) * 100
+        f = ((f / 100 + 1).resample("ME").prod(min_count=1) - 1) * 100  # a month without a day stays empty
         f.index = f.index.strftime("%Y-%m")
         notes.append("months compound the days between start and end; the latest month is month to date")
     if len(f) > ROWS:
@@ -55,13 +58,14 @@ def factor_returns(market: Market, weighting: Literal["vw", "vwc"] = "vw", curre
 
 @server.tool()
 def factor_betas(market: Market, tickers: list[str] | None = None, returns: dict[str, dict[str, float]] | None = None,
-                 factors: list[str] | None = None, weighting: Literal["vw", "vwc"] = "vw", currency: str = "USD",
+                 factors: list[str] | None = None, weighting: Literal["vw", "vwc"] = "vw", currency: str | None = None,
                  lag: bool = False) -> list[dict]:
     """Factor betas of assets: OLS of each asset's daily return over RF on the market's factors,
-    with an intercept. tickers are Yahoo symbols (SPY, EWJ, 7203.T), priced at call time.
-    returns are your own series, such as a private portfolio or a fund's NAV, as
-    {asset: {"YYYY-MM-DD": daily simple return in percent}}, in the currency asked (USD by
-    default). factors default to Mkt-RF, SMB, HML, RMW, CMA, UMD; add BAB, STR or HML_DEVIL by
+    with an intercept. tickers are Yahoo symbols (SPY, EWJ, 7203.T), priced at call time, at
+    most 50 assets a call. currency defaults to the tickers' own (USD for SPY, JPY for 7203.T), so
+    each meets factors in its own currency; a call mixes no currencies. returns are your own
+    series, such as a private portfolio or a fund's NAV, as {asset: {"YYYY-MM-DD": daily simple
+    return in percent, 1.0 is 1%}}, in that currency (USD without tickers). factors default to Mkt-RF, SMB, HML, RMW, CMA, UMD; add BAB, STR or HML_DEVIL by
     name. lag=True adds the next session's factor returns and sums the two betas, for an asset that
     trades after the market closes (a US-listed Japan or Taiwan ETF against JP or TW factors).
     Each result: asset, n days, first, last, r2, alpha_ann_pct (percent a year), alpha_t, betas
