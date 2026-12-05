@@ -1,4 +1,5 @@
 """python -m factors {due|fetch-prices|fetch-shares|build|validate|check} [market]
+   python -m factors betas <market> <ticker>... [--vwc] [--bab] [--lag]
 
 due prints run=0 on a scheduled night with no session to keep (a market holiday), so market.yml
 skips the night, which changes nothing a night missed would not: Yahoo holds no bar, by the day
@@ -14,7 +15,11 @@ reads to fail after it saved the store and published. fetch-prices keeps the ses
 scheduled run settles and judges each board and the FX pairs with the store's log; fetch-shares then
 fetches the pair of any statement currency it brought in, so the build converts at it that night. A
 run on a weekend is Monday's night. check builds the market empty as of the store's last night from
-the cache, the network blocked, and fails on any difference in what stands (pipeline.check)."""
+the cache, the network blocked, and fails on any difference in what stands (pipeline.check).
+
+betas fits each ticker's daily excess returns (Yahoo) on the market's published USD factors, FF5
+and UMD, BAB with --bab, capped weights with --vwc; --lag adds the next session's factors, for a
+ticker that trades after the market closes (betas.regress)."""
 
 import contextlib
 import os
@@ -91,6 +96,20 @@ def main(argv: list[str], now=None) -> None:
     elif cmd == "validate":
         from factors.validate import validate
         validate(market)
+    elif cmd == "betas":
+        from factors.betas import FF6, fit
+        flags = {a for a in argv[2:] if a.startswith("--")}
+        if flags - {"--vwc", "--bab", "--lag"} or len(flags) == len(argv[2:]):
+            raise SystemExit(__doc__)
+        cols = FF6 + ["BAB"] if "--bab" in flags else FF6
+        print(f"{'':8}{'n':>5}{'R2':>6}{'alpha%/yr (t)':>15}" + "".join(f"{c:>15}" for c in cols))
+        for r in fit(market.name, [a.upper() for a in argv[2:] if a not in flags], cols=cols, weighting="vwc" if "--vwc" in flags else "vw", lag="--lag" in flags):
+            if "error" in r:
+                print(f"{r['asset']:8}{r['error']}")
+                continue
+            print(f"{r['asset']:8}{r['n']:5}{r['r2']:6.2f}{r['alpha_ann_pct']:8.1f} ({r['alpha_t']:4.1f})"
+                  + "".join(f"{b['beta']:7.2f} ({b['t']:5.1f})" for b in r["betas"].values()))
+            print("".join(f"{'':8}{note}\n" for note in r["notes"]), end="")
     else:
         raise SystemExit(__doc__)
 

@@ -37,6 +37,22 @@ df = pd.read_csv(io.StringIO(text[text.index("\n,") + 1:]), index_col=0).dropna(
 df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")  # returns in percent, as Ken French's
 ```
 
+## Use it from an agent (MCP)
+
+```sh
+claude mcp add factors -- uvx --python 3.12 --from "git+https://github.com/xang1234/factors[mcp]" factors-mcp
+```
+
+The server reads the release files above (cached 12 hours) and gives an agent three tools:
+
+| tool | what |
+|---|---|
+| `factor_returns` | a market's daily or monthly factor returns as CSV, in percent, USD or local currency |
+| `factor_betas` | OLS betas, t-stats, R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV); `lag` for a US-listed ETF of an Asian market |
+| `factor_quality` | the market's validation report: correlation and tracking error against Ken French, AQR and JKP |
+
+The data start in July 2025: betas are reliable, premia and alphas are not, and each result says so in its notes. From a checkout, `uv run python -m factors betas US SPY IWM [--vwc] [--bab] [--lag]` prints the same betas as a table.
+
 ## The factors
 
 | factor | what it buys | formed |
