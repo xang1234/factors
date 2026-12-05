@@ -5,10 +5,10 @@
 Nine factors for the **US, Japan, Hong Kong, Singapore, South Korea and Taiwan**, in Ken French's daily CSV layout, so anything that reads his files reads these.
 
 <p align="center">
-  <img src="docs/hero.gif" width="90%" alt="Dashboard tour: the US factors' cumulative returns and benchmark correlations, switching to capped weights, then Japan, Hong Kong, Singapore, South Korea and Taiwan, and the validation table against Ken French and AQR">
+  <img src="docs/hero.gif" width="90%" alt="Dashboard tour: the US factors, switching through Japan, Hong Kong, Singapore, South Korea and Taiwan with the flag buttons, dragging across a chart to zoom every chart to that span, the single-column layout, and the Table tab with summary statistics and monthly returns">
 </p>
 
-*The dashboard: US → capped weights (vwc) → Japan → Hong Kong → Singapore → Korea → Taiwan → validation against Ken French and AQR*
+*The dashboard: six markets → drag to zoom → single column → Table tab with summary statistics and monthly returns*
 
 ## Use it without installing
 

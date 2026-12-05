@@ -391,12 +391,15 @@ function draw() {
   const title = zoom ? `${ymd(sub[0])} → ${ymd(end)}` : "since July 2025";
 
   const kfLast = val.filter((v) => v.benchmark.startsWith("KF")).map((v) => v.last).sort().pop();
-  const aqr = val.filter((v) => v.benchmark.startsWith("AQR"));
+  // the other benchmark: AQR's file where it has one (US, JP, HK, SG), else JKP's (KR, TW)
+  const other = ["AQR", "JKP"].map((b) => [b, val.filter((v) => v.benchmark.startsWith(b))]).find(([, vs]) => vs.length) || ["AQR", []];
+  const [oname, aqr] = other;
   const ahead = kfLast ? dates.filter((d) => ymd(d) > kfLast).length : null;
   $("#tiles").replaceChildren(
     tile(`${flag} ${country} · data through`, ymd(last), `${dates.length} trading days since ${ymd(dates[0])}`),
     tile("Ahead of Ken French", ahead == null ? "–" : `${ahead} trading days`, kfLast ? `Ken French data ends ${kfLast}` : "no Ken French file for this market"),
-    tile("AQR data ends", aqr.map((v) => v.last).sort().pop() || "–", aqr.map((v) => `${v.factor} to ${v.last}`).join(", ") || "no AQR file for this market"),
+    tile(`${oname} data ends`, aqr.map((v) => v.last).sort().pop() || "–",
+      [...new Set(aqr.map((v) => v.last))].length > 1 ? aqr.map((v) => `${v.factor} to ${v.last}`).join(", ") : aqr.length ? `all ${aqr.length} factors it covers` : "no AQR or JKP file for this market"),
   );
 
   $$("#presets button").forEach((b) => b.setAttribute("aria-pressed", false));
