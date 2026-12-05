@@ -20,13 +20,12 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Two jobs, as GitHub's Pages template has it: deploy-pages lists the run's artifacts, and a listing
+# taken seconds after the upload in the same job found none (runs 47475259910, 47475494803).
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - name: Copy the latest-daily release into site/data
@@ -42,5 +41,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
