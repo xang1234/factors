@@ -4,6 +4,8 @@
 
 Nine factors for the **US, Japan, Hong Kong, Singapore, South Korea and Taiwan**, in Ken French's daily CSV layout, so anything that reads his files reads these.
 
+**Ask an agent what's inside any fund:** an [MCP server](#whats-inside-a-fund-ask-an-agent) turns these factors into betas for any ETF, stock or portfolio.
+
 <p align="center">
   <img src="docs/hero.gif" width="90%" alt="Dashboard tour: the US factors, switching through Japan, Hong Kong, Singapore, South Korea and Taiwan with the flag buttons, dragging across a chart to zoom every chart to that span, the single-column layout, and the Table tab with summary statistics and monthly returns">
 </p>
@@ -37,13 +39,24 @@ df = pd.read_csv(io.StringIO(text[text.index("\n,") + 1:]), index_col=0).dropna(
 df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")  # returns in percent, as Ken French's
 ```
 
-## Use it from an agent (MCP)
+## What's inside a fund? Ask an agent
+
+Any ETF, stock or portfolio, broken into factor exposures: market, size, value, profitability, investment, momentum. Ask *"what's driving MTUM?"* and the agent fits it; these are US ETFs on the US factors, daily from July 2025:
+
+| fund | market | size | value | profit. | invest. | momentum | R² |
+|---|---|---|---|---|---|---|---|
+| SPY (S&P 500) | **0.99** | -0.09 | 0.02 | 0.03 | 0.03 | 0.01 | 0.99 |
+| IWM (Russell 2000) | 0.97 | **0.87** | 0.14 | -0.22 | 0.08 | 0.11 | 0.97 |
+| IWD (Russell 1000 Value) | 0.84 | 0.11 | **0.19** | 0.03 | **0.37** | -0.01 | 0.88 |
+| MTUM (momentum) | 1.15 | -0.39 | 0.23 | **-0.62** | 0.01 | **0.45** | 0.87 |
+
+One line adds it to Claude Code, or any MCP client:
 
 ```sh
 claude mcp add factors -- uvx --python 3.12 --from "git+https://github.com/xang1234/factors[mcp]" factors-mcp
 ```
 
-The server reads the release files above (cached 12 hours) and gives an agent three tools:
+It reads the release files above (cached 12 hours) and gives the agent three tools:
 
 | tool | what |
 |---|---|
