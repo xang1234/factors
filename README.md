@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.xang1234/factors -->
 # factors 🇺🇸 🇯🇵 🇭🇰 🇸🇬 🇰🇷 🇹🇼
 
 **Fama-French factor returns built from free data, updated every night, about two months before Ken French's own files**
@@ -7,7 +8,7 @@ Nine factors for the **US, Japan, Hong Kong, Singapore, South Korea and Taiwan**
 **Ask an agent what's inside any fund:** an [MCP server](#whats-inside-a-fund-ask-an-agent) turns these factors into betas for any ETF, stock or portfolio.
 
 <p align="center">
-  <img src="docs/hero.gif" width="90%" alt="Dashboard tour: the US factors, switching through Japan, Hong Kong, Singapore, South Korea and Taiwan with the flag buttons, dragging across a chart to zoom every chart to that span, the single-column layout, and the Table tab with summary statistics and monthly returns">
+  <img src="https://raw.githubusercontent.com/xang1234/factors/main/docs/hero.gif" width="90%" alt="Dashboard tour: the US factors, switching through Japan, Hong Kong, Singapore, South Korea and Taiwan with the flag buttons, dragging across a chart to zoom every chart to that span, the single-column layout, and the Table tab with summary statistics and monthly returns">
 </p>
 
 *The dashboard: six markets → drag to zoom → single column → Table tab with summary statistics and monthly returns*
@@ -53,7 +54,7 @@ Any ETF, stock or portfolio, broken into factor exposures: market, size, value, 
 One line adds it to Claude Code, or any MCP client:
 
 ```sh
-claude mcp add factors -- uvx --python 3.12 --from "git+https://github.com/xang1234/factors[mcp]" factors-mcp
+claude mcp add factors -- uvx --python 3.12 --from git+https://github.com/xang1234/factors fama-french-factors
 ```
 
 It reads the release files above (cached 12 hours) and gives the agent three tools:

@@ -427,10 +427,11 @@ wheels = [
 ]
 
 [[package]]
-name = "factors"
+name = "fama-french-factors"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "mcp" },
     { name = "numpy" },
     { name = "openpyxl" },
     { name = "pandas" },
@@ -440,11 +441,6 @@ dependencies = [
     { name = "yfinance" },
 ]
 
-[package.optional-dependencies]
-mcp = [
-    { name = "mcp" },
-]
-
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -452,7 +448,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3.0" },
+    { name = "mcp", specifier = ">=2.3.0" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=3.1.1" },
@@ -461,7 +457,6 @@ requires-dist = [
     { name = "requests", specifier = ">=2.34.2" },
     { name = "yfinance", specifier = ">=1.8.0" },
 ]
-provides-extras = ["mcp"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2.0" }]

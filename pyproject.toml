@@ -1,9 +1,13 @@
 [project]
-name = "factors"
+name = "fama-french-factors"
 version = "0.1.0"
-description = "Fama-French style factor returns from free data"
+description = "Daily Fama-French factor returns for the US, Japan, Hong Kong, Singapore, Korea and Taiwan, and an MCP server for the factor betas of any fund"
+readme = "README.md"
 requires-python = ">=3.12"
+keywords = ["fama-french", "factor-investing", "asset-pricing", "quant", "mcp", "mcp-server", "japan", "taiwan", "korea", "hong-kong", "singapore"]
+classifiers = ["Intended Audience :: Financial and Insurance Industry", "Intended Audience :: Science/Research", "Topic :: Office/Business :: Financial :: Investment"]
 dependencies = [
+    "mcp>=2.3.0",
     "numpy>=2.5.5",
     "openpyxl>=3.1.5",
     "pandas>=3.1.1",
@@ -13,17 +17,20 @@ dependencies = [
     "yfinance>=1.8.0",
 ]
 
-[project.optional-dependencies]
-mcp = [
-    "mcp>=2.3.0",
-]
+[project.urls]
+Homepage = "https://xang1234.github.io/factors/"
+Repository = "https://github.com/xang1234/factors"
 
 [project.scripts]
+fama-french-factors = "factors.mcp:main"  # what uvx runs for the PyPI package (server.json)
 factors-mcp = "factors.mcp:main"
 
 [build-system]
 requires = ["uv_build>=0.9.18,<0.10.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "factors"
 
 [dependency-groups]
 dev = [
