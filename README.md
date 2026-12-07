@@ -54,7 +54,7 @@ Any ETF, stock or portfolio, broken into factor exposures: market, size, value, 
 One line adds it to Claude Code, or any MCP client:
 
 ```sh
-claude mcp add factors -- uvx --python 3.12 --from git+https://github.com/xang1234/factors fama-french-factors
+claude mcp add factors -- uvx fama-french-factors
 ```
 
 It reads the release files above (cached 12 hours) and gives the agent three tools:
