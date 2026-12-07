@@ -3,6 +3,8 @@ name = "fama-french-factors"
 version = "0.1.0"
 description = "Daily Fama-French factor returns for the US, Japan, Hong Kong, Singapore, Korea and Taiwan, and an MCP server for the factor betas of any fund"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 keywords = ["fama-french", "factor-investing", "asset-pricing", "quant", "mcp", "mcp-server", "japan", "taiwan", "korea", "hong-kong", "singapore"]
 classifiers = ["Intended Audience :: Financial and Insurance Industry", "Intended Audience :: Science/Research", "Topic :: Office/Business :: Financial :: Investment"]

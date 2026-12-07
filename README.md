@@ -199,3 +199,7 @@ The full list is in [docs/NOTES.md](docs/NOTES.md#limits).
 ## Data terms
 
 This repo publishes aggregate factor returns only. It does not re-host per-stock Yahoo data, JKP data or AQR data.
+
+## License
+
+The code is [MIT](LICENSE); the data terms above cover the factor files.
