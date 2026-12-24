@@ -441,6 +441,38 @@ def test_a_replay_reads_the_rate_download_of_its_night_and_no_later_rate(monkeyp
     assert rf.attrs["through"] == pd.Timestamp("2025-07-10")
 
 
+def test_us_rf_past_kens_last_month_is_built_as_he_builds_his_from_freds_bill_rate(monkeypatch, tmp_path):
+    """KF publishes late: through September 2026 on December 1. October and November are built as
+    KF builds its daily RF, from FRED's 4-week bill rate the day before each month: 3.60% over
+    October's 31 days on 360 is 0.31%, 0.014% a day over its 22 weekdays, KF's 0.01%; 5.40% over
+    November's 30 is 0.45%, 0.021% over 21, 0.02%. Carried forward, September's 0.01% held both.
+    A replay with no FRED copy kept asks nothing and has KF's days only, the caller carrying its
+    last rate; a live night FRED fails reads the latest copy kept, as a replay of it does."""
+    from factors import cache
+    monkeypatch.setattr(kf, "VINTAGES", tmp_path)
+    days = pd.bdate_range("2026-09-28", "2026-11-30")
+    rows = [f"{d:%Y%m%d},0.1,0.1,0.1,0.1,0.1,0.01" for d in days[days <= "2026-09-30"]]
+    for folder in ("20261201", f"{pd.Timestamp.now():%Y%m%d}"):  # the replayed night's download, and a live night's
+        cache.write_atomic(tmp_path / "kf" / folder / f"{kf.US_RF}.csv", "\n".join(["x", "", ",Mkt-RF,SMB,HML,RMW,CMA,RF", *rows, ""]).encode("latin-1"))
+    asked = []
+
+    def down(url, timeout):
+        asked.append(url)
+        raise kf.requests.ConnectionError("FRED is down")
+
+    monkeypatch.setattr(kf.requests, "get", down)
+    night = pd.Timestamp("2026-12-01 22:30")
+    rf = kf.us_rf(days, asof=night)
+    assert rf[:"2026-09-30"].round(6).eq(0.0001).all() and rf["2026-10-01":].isna().all() and not asked
+    assert rf.attrs["through"] == pd.Timestamp("2026-09-30") and rf.attrs["source"] == kf.SOURCE
+    cache.write_atomic(tmp_path / "fred" / "20261201" / "DTB4WK.csv", b"observation_date,DTB4WK\n2026-09-29,3.50\n2026-09-30,3.60\n2026-10-30,5.40\n2026-11-02,.\n")
+    for asof in (night, None):
+        rf = kf.us_rf(days, asof=asof)
+        assert rf[:"2026-10-31"].round(6).eq(0.0001).all() and rf["2026-11"].round(6).eq(0.0002).all(), asof
+        assert rf.attrs["through"] == pd.Timestamp("2026-11-30") and "DTB4WK" in rf.attrs["source"]
+    assert asked == [kf.FRED]  # the live night asked once
+
+
 def test_taiwan_rate_joins_the_csv_and_the_pages_after_its_last_day(monkeypatch):
     from factors.sources import cbc
     csv = "日期,利率[%]\r\n2026/3/17,0.826\r\n2026/3/18,0.826\r\n".encode("big5")

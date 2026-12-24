@@ -541,7 +541,8 @@ def build(market: Market, asof: pd.Timestamp | None = None, root: Path = ROOT) -
                 out[c][g.index] = r.reindex(g.index).to_numpy()
         return out
     rf_last = {c: r.attrs.get("through", r.last_valid_index()) for c, r in rf_raw.items()}
-    rf_source = {"USD": "Ken French's daily RF", market.currency: market.local_rf_source}
+    rf_source = {"USD": kf.SOURCE, market.currency: market.local_rf_source}
+    rf_source = {c: rf_raw[c].attrs.get("source", s) for c, s in rf_source.items()}  # KF's, or with FRED's past its last month
     panel.log[f"{market.currency} risk-free rate"] = (
         f"{rf_source[market.currency]}, last value {rf_last[market.currency]:%Y-%m-%d}, carried forward after")
     listed = exchanges(market, listings, days).reindex(columns=view.me.columns).notna()

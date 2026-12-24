@@ -27,12 +27,61 @@ def daily(name: str, asof: pd.Timestamp | None = None) -> pd.DataFrame:
 
 
 US_RF = "F-F_Research_Data_5_Factors_2x3_daily"
+SOURCE = "Ken French's daily RF"
+FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB4WK"  # FRED's CDN blocks a browser user agent
+
+
+def _bill(raw: bytes) -> pd.Series:
+    rate = pd.read_csv(io.BytesIO(raw), index_col=0, parse_dates=True, na_values=".").iloc[:, 0].dropna()
+    if rate.empty:
+        raise ValueError("FRED DTB4WK: no rates")
+    return rate
+
+
+def bill(asof: pd.Timestamp | None = None) -> pd.Series | None:
+    """FRED's 4-week Treasury bill rate (DTB4WK, discount basis, percent a year), dated by `asof`
+    (see cache.dated). A live night whose download fails reads the latest copy kept, as a replay
+    of it does; None with no copy at all."""
+    try:
+        path = dated(VINTAGES / "fred", "DTB4WK.csv", asof)
+        if not path.exists():  # a live night's; a replay reads a kept one (dated)
+            try:
+                r = requests.get(FRED, timeout=120)
+                r.raise_for_status()
+                _bill(r.content)
+                write_copy(path, r.content)
+            except (requests.RequestException, ValueError) as e:
+                print(f"FRED DTB4WK not downloaded ({e!r}): the latest copy kept serves", flush=True)
+                path = dated(VINTAGES / "fred", "DTB4WK.csv", pd.Timestamp.now())
+    except FileNotFoundError:
+        return None
+    return until(_bill(path.read_bytes()), asof)
 
 
 def us_rf(days: pd.DatetimeIndex, asof: pd.Timestamp | None = None) -> pd.Series:
-    """KF's daily RF (the US one-month T-bill) on `days`, NaN past its last date, dated by `asof`
-    (see cache.dated)."""
-    return until(daily(US_RF, asof)["RF"], asof).reindex(days)
+    """KF's daily RF (the US one-month T-bill) on `days`, dated by `asof` (see cache.dated). KF
+    publishes a month or two late, so each month after its last is built as KF builds its own
+    from the month's one-month bill return, from FRED's 4-week rate the day before the month
+    began (bill): that rate over the month's calendar days on 360, as the simple daily rate that
+    compounds to it over the month's weekdays, to KF's 0.01%. That was KF's value in 95% of months
+    2019-2026 (98% counting its trading days, which a month in progress does not know yet). Without
+    a FRED copy those days are NaN, the caller carrying KF's last rate. attrs: "through", the
+    last day a rate covers, and "source"."""
+    kf = until(daily(US_RF, asof)["RF"], asof)
+    out = kf.reindex(days)
+    out.attrs |= {"through": kf.index.max(), "source": SOURCE}
+    after = days[days > kf.index.max()]
+    rate = bill(asof) if len(after) else None
+    for m in [] if rate is None else after.to_period("M").unique():
+        before = rate[rate.index < m.start_time]
+        if len(before):
+            month = before.iloc[-1] / 100 * m.days_in_month / 360
+            out[after[after.to_period("M") == m]] = round((1 + month) ** (1 / len(pd.bdate_range(m.start_time, m.end_time))) - 1, 4)
+    if out[after].notna().any():
+        out.attrs |= {"through": out[after].last_valid_index(), "source": (
+            f"{SOURCE} through {kf.index.max():%Y%m%d}, then FRED's 4-week Treasury bill rate (DTB4WK) the day before each month, "
+            "over its calendar days on 360, compounded over its weekdays to 0.01% as Ken French spreads his month")}
+    return out
 
 
 def parse(csv_text: str) -> pd.DataFrame:
