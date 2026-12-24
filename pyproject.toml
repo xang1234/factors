@@ -5,18 +5,23 @@ description = "Daily Fama-French factor returns for the US, Japan, Hong Kong, Si
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 keywords = ["fama-french", "factor-investing", "asset-pricing", "quant", "mcp", "mcp-server", "japan", "taiwan", "korea", "hong-kong", "singapore"]
 classifiers = ["Intended Audience :: Financial and Insurance Industry", "Intended Audience :: Science/Research", "Topic :: Office/Business :: Financial :: Investment"]
 dependencies = [
-    "mcp>=2.3.0",
-    "numpy>=2.5.5",
+    "mcp>=2.0",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "yfinance>=0.2.54",
+]
+
+[project.optional-dependencies]
+pipeline = [  # the nightly build (python -m factors build), whose ledger relies on pandas 3
     "openpyxl>=3.1.5",
     "pandas>=3.1.1",
     "pyarrow>=26.0.1",
     "python-calamine>=0.10.0",
     "requests>=2.34.2",
-    "yfinance>=1.8.0",
 ]
 
 [project.urls]
@@ -24,6 +29,7 @@ Homepage = "https://xang1234.github.io/factors/"
 Repository = "https://github.com/xang1234/factors"
 
 [project.scripts]
+factors = "factors.cli:main"
 fama-french-factors = "factors.mcp:main"  # what uvx runs for the PyPI package (server.json)
 factors-mcp = "factors.mcp:main"
 
@@ -31,10 +37,14 @@ factors-mcp = "factors.mcp:main"
 requires = ["uv_build>=0.9.18,<0.10.0"]
 build-backend = "uv_build"
 
+[tool.uv]
+environments = ["python_version >= '3.12'"]  # the checkout's lock, for the pipeline; the library runs from 3.10
+
 [tool.uv.build-backend]
 module-name = "factors"
 
 [dependency-groups]
 dev = [
+    "fama-french-factors[pipeline]",
     "pytest>=9.2.0",
 ]
