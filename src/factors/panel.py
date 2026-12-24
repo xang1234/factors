@@ -12,7 +12,8 @@ Yahoo is untrusted input, so it is cleaned here and nowhere else. What the cache
   a split eight months on cannot explain it, so that day's return is unknown,
 - a fall of over 90% is a real crash (ABOS, OST, XHLD; shares unchanged) and stays a return,
 - a rise of over 10x that no recorded split explains is an unrecorded reverse split or a new
-  security on a recycled ticker (BESS 0.07 -> 5.00): that day's return is unknown. Under 10x
+  security on a recycled ticker (BESS 0.07 -> 5.00), or a squeeze-out's consolidation (3676.T):
+  that day's return is unknown, and its ME takes the close before it. Under 10x
   it stays a return: the share report that would tell a split from a rally comes weeks later,
   and the 19 US moves a rule using it flagged were all real dilution crashes,
 - a special dividend halves the close while adj_close carries on (VISN, MBI): the total
@@ -464,8 +465,12 @@ def build(listings: pd.DataFrame, firms: dict[int, pd.Series] | None = None, aso
             f"snapshots {', '.join(f'{d:%Y-%m-%d}' for d in sorted(set(lines['asof'])))}")
     log["share reports that jumped 2.5x with no price move to explain it"] = f"{len(jumps)} in {jumps['symbol'].nunique()} symbols"
     log["symbols with prices and shares"] = int(shares.reindex(columns=close.columns).notna().any().sum())
-    # the last close stands for up to five sessions without a trade
-    me = (close.ffill(limit=5) * shares.reindex(columns=close.columns)).where(lambda x: x > 0)
+    # the last close stands for up to five sessions without a trade. A rise no split explains (U)
+    # may be a price on a basis the count is not (3676.T's squeeze-out close of 2026-12-10, its
+    # consolidation's 3 million times the day before, on no trade): ME takes the close before it
+    unknown = (flags & FLAGS["U"]).astype(bool)
+    basis = close.mask(unknown, close.mask(unknown).ffill(limit=5).shift(1))
+    me = (basis.ffill(limit=5) * shares.reindex(columns=close.columns)).where(lambda x: x > 0)
     if firms:
         whole = me
         me = one_class(me, firms, listed)

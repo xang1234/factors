@@ -55,6 +55,33 @@ def test_later_prices_do_not_change_earlier_returns(monkeypatch):
         pd.testing.assert_series_equal(part.iloc[: k - 1], full.iloc[: k - 1], check_freq=False)
 
 
+def test_a_squeeze_outs_consolidated_last_close_never_sets_its_me(monkeypatch):
+    """3676.T's last bar, on its squeeze-out's 2026-12-10, closes at 3.13 billion yen on no trade,
+    three million times the day before: Yahoo's price on the consolidated basis, the count still
+    the old one. That day's return is unknown, and its ME takes the close before it, which stands
+    five sessions as any close does: never an ME that outweighs the market, which put every other
+    stock under top90_cut, so UMD and STR of December 11, 14 and 15 had no big leg (-99.99)."""
+    from factors.markets import top90_cut
+    monkeypatch.setattr(panels, "STALE", 10**6)
+    days = pd.bdate_range("2026-12-01", "2026-12-21")
+    others = [f"S{i:02d}" for i in range(12)]
+    last = days.get_loc(pd.Timestamp("2026-12-10"))
+    close = np.r_[np.full(last, 1055.0), 3.130021e9]
+    prices = pd.concat([pd.DataFrame({"date": days.repeat(12), "symbol": others * len(days), "close": 100.0, "adj_close": 100.0, "splits": 0.0, "volume": 1e5}),
+                        pd.DataFrame({"date": days[: last + 1], "symbol": "3676.T", "close": close, "adj_close": close, "splits": 0.0,
+                                      "volume": np.r_[np.full(last, 1e4), 0.0]})], ignore_index=True)
+    shares = pd.DataFrame({"date": days[0], "symbol": [*others, "3676.T"], "shares": [*(1e8 * (i + 1) for i in range(12)), 22298802.0]})
+    monkeypatch.setattr(yf, "load_prices", lambda symbols, asof=None: prices)
+    monkeypatch.setattr(yf, "load_shares", lambda symbols, asof=None: shares)
+    p = panels.build(pd.DataFrame({"symbol": [*others, "3676.T"], "exchange": "Prime", "asof": days[0]}))
+    assert p.flags.at[days[last], "3676.T"] & panels.FLAGS["U"] and np.isnan(p.ret.at[days[last], "3676.T"])
+    carried = days[last:last + 6]  # the break, then five sessions with no bar of 3676.T
+    assert (p.me.loc[carried, "3676.T"] == 1055.0 * 22298802.0).all() and p.me.loc[days[last + 6]:, "3676.T"].isna().all()
+    for d in carried:
+        me = p.me.loc[d].dropna()
+        assert (me > top90_cut(pd.DataFrame({"me": me}))).sum() > 1, d  # big is the market's largest stocks, not 3676.T alone
+
+
 def test_a_crash_is_a_return_and_keeps_the_history_before_it(monkeypatch):
     ret, me = build(monkeypatch, [10.0, 10.1, 0.5, 0.52])
     assert ret.iloc[2] == pytest.approx(0.5 / 10.1 - 1)
