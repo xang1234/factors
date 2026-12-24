@@ -411,7 +411,7 @@ def _vintage_nights(market: str, years: np.ndarray, night: pd.Timestamp, asof: p
 def build(market: Market, asof: pd.Timestamp | None = None, root: Path = ROOT) -> None:
     """One night's run, writing under `root`; `asof` replays the night of that day from the
     fetch cache as its scheduled run found it (run_at, yf.load_prices)."""
-    # a run on a weekend keeps Friday's bars, as Monday's does: it is Monday's night
+    # a run on a weekend is Monday's night: a bar it holds that Friday's run did not is Friday's, which Monday's run keeps
     night = pd.offsets.BDay().rollforward((asof or pd.Timestamp.now()).normalize())
     asof = None if asof is None else run_at(market.name, night)
     raw = market.universe(asof)

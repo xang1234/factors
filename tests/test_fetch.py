@@ -269,6 +269,39 @@ def test_a_scheduled_night_with_no_new_session_is_not_due(monkeypatch, tmp_path,
     assert due(pd.bdate_range("2026-11-02", "2026-11-13"), "2026-12-08 18:30") == "run=1"
 
 
+def test_a_scheduled_job_github_starts_late_is_its_scheduled_nights(monkeypatch, tmp_path, capsys):
+    """GitHub started asia.yml's 10:30 UTC run of December 23, 2026 at 17:29 UTC, past midnight in
+    Asia, when Yahoo held no bar of the 23rd's session yet (it fills a session's bars over its
+    night): that job is the 23rd's night, which keeps the 22nd's session, so it is due and its fetch
+    keeps through the 22nd. So are the 21st's at 19:54 UTC, when Yahoo's newest JP bar was Friday's,
+    and the US's 22:30 UTC run of the 15th at 09:55 UTC on the 16th. A holiday stays one: with
+    Taiwan's Monday the 7th closed, Tuesday's night started at 17:29 UTC has no session to keep."""
+    import dataclasses
+    from factors import __main__
+    from factors.markets import MARKETS
+    local = lambda m, utc: pd.Timestamp(utc, tz="UTC").tz_convert(MARKETS[m].session[0]).tz_localize(None)
+
+    def due(m, days, utc):
+        _yahoo_answers(monkeypatch, tmp_path, lambda symbols, start: {s: _bars(days, 10.0, 10.0) for s in symbols})
+        __main__.main(["due", m], now=local(m, utc))
+        return capsys.readouterr().out.splitlines()[-1]
+
+    for m in ("JP", "HK", "SG", "KR", "TW"):
+        assert due(m, pd.bdate_range("2026-11-02", "2026-12-22"), "2026-12-23 17:29") == "run=1", m
+    for m in ("JP", "KR"):
+        assert due(m, pd.bdate_range("2026-11-02", "2026-12-18"), "2026-12-21 19:54") == "run=1", m
+    assert due("US", pd.bdate_range("2026-11-02", "2026-12-14"), "2026-12-16 09:55") == "run=1"
+    holiday = pd.bdate_range("2026-11-02", "2026-12-04").append(pd.DatetimeIndex(["2026-12-08"]))
+    assert due("TW", holiday, "2026-12-08 17:29") == "run=0"
+
+    kept = []
+    listings = pd.DataFrame({"symbol": ["7203.T"], "currency": "JPY", "exchange": "Prime", "asof": pd.Timestamp("2026-12-01"), "source": "jpx"})
+    monkeypatch.setitem(MARKETS, "JP", dataclasses.replace(MARKETS["JP"], universe=lambda asof=None: listings))
+    monkeypatch.setattr(yf, "fetch_prices", lambda symbols, through, **kw: kept.append(through))
+    __main__.main(["fetch-prices", "JP"], now=local("JP", "2026-12-23 17:29"))
+    assert kept[0] == pd.Timestamp("2026-12-22")
+
+
 def test_a_batch_yahoo_throttles_is_asked_again_and_a_fetch_it_keeps_failing_fails(monkeypatch, tmp_path):
     """yf.download reports a throttled ticker as empty. A night must not seal fewer stocks
     because a batch came back empty: the batch is asked again, and a fetch Yahoo keeps

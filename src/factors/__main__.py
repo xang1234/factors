@@ -4,14 +4,15 @@
 due prints run=0 on a scheduled night with no session to keep (a market holiday), so market.yml
 skips the night, which changes nothing a night missed would not: Yahoo holds no bar, by the day
 tonight settles, of the market's probes (schedule.PROBES) from the weekday before tonight, and
-answered each of them, with a bar within STALE weekdays. Else run=1. It reads no cache or store.
+answered each of them, with a bar within STALE weekdays. Else run=1. Tonight is the night of the latest
+scheduled run, however late GitHub starts the job (_run). It reads no cache or store.
 
 fetch-shares refreshes share counts over 30 days old (the nightly runs it), and from June's day
 (schedule.STATEMENTS) asks for the rest of each open June statements vintage, within a time budget:
 this June's, and every earlier one still incomplete. A vintage completes once Yahoo has answered for
 every symbol listed on its June 30, or from schedule.BOUND for 95% of them. While one holds a market's
 factor rows, or its prices stop gaining sessions, the build leaves held.txt in its store, which the job
-reads to fail after it saved the store and published. fetch-prices keeps the sessions the night's
+reads to fail after it saved the store and published. fetch-prices keeps the sessions the latest
 scheduled run settles and judges each board and the FX pairs with the store's log; fetch-shares then
 fetches the pair of any statement currency it brought in, so the build converts at it that night. A
 run on a weekend is Monday's night. check builds the market empty as of the store's last night from
@@ -133,14 +134,17 @@ def _offline():
 
 
 def _run(market, now=None):
-    """The UTC time whose settled sessions tonight's fetch keeps: its scheduled run's
-    (schedule.RUNS), or now if earlier, so a job the runner starts late keeps what a replay of the
-    night sees (pipeline.run_at)."""
+    """The UTC time whose settled sessions tonight's fetch keeps: the latest scheduled run
+    (schedule.RUNS) by now, which a replay of its night sees (pipeline.run_at). GitHub starts a
+    scheduled job hours late, at times past the market's midnight (asia.yml's run of 2026-12-23 at
+    17:29 UTC), when Yahoo is still filling the session just closed (yf.settled): the job keeps
+    what its run on time would, and a run by hand what the last scheduled run kept."""
     import pandas as pd
     from factors.pipeline import run_at
-    wall = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now).tz_localize(market.session[0]).tz_convert("UTC")
-    night = pd.offsets.BDay().rollforward(wall.tz_convert(market.session[0]).tz_localize(None).normalize())
-    return min(wall, run_at(market.name, pd.DatetimeIndex([night]))[0].tz_localize("UTC"))
+    wall = (pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now).tz_localize(market.session[0]).tz_convert("UTC")).tz_localize(None)
+    day = wall.normalize()
+    day -= pd.Timedelta(days=int(run_at(market.name, pd.DatetimeIndex([day]))[0] > wall))
+    return run_at(market.name, pd.DatetimeIndex([pd.offsets.BDay().rollback(day)]))[0].tz_localize("UTC")
 
 
 def _pairs(market, listings) -> tuple[set, set]:
