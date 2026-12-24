@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://xang1234.github.io/factors/",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "fama-french-factors",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       }

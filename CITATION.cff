@@ -5,7 +5,7 @@ title: "factors: daily Fama-French factor returns for the US, Japan, Hong Kong, 
 authors:
   - given-names: David
     family-names: Ten
-version: 0.1.0
+version: 0.2.0
 license: MIT
 repository-code: "https://github.com/xang1234/factors"
 url: "https://xang1234.github.io/factors/"
