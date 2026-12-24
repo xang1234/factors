@@ -8,16 +8,18 @@ as a checkout's output/. Each fund meets factors in its own quote currency; a US
 Asian market is fitted with lag, since it trades after that market closes."""
 
 import argparse
+import importlib
 import json
 import os
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from unittest import mock
 
 import pandas as pd
 
-from factors import betas
+betas = importlib.import_module("factors.betas")
 
 ETFS = {
     "US": [("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"), ("IWM", "Russell 2000"), ("IWD", "Russell 1000 Value"),
@@ -76,7 +78,10 @@ def load(data_dir: Path, keys: set) -> dict:
 
 
 def build(data_dir: Path, etfs: dict) -> dict:
-    plan = [(m, t, name, betas.currency_of(t)) for m, funds in etfs.items() for t, name in funds]
+    items = [(m, t, name) for m, funds in etfs.items() for t, name in funds]
+    with ThreadPoolExecutor(8) as pool:
+        ccys = list(pool.map(betas.currency_of, [t for _, t, _ in items]))
+    plan = [(m, t, name, c or "USD") for (m, t, name), c in zip(items, ccys)]
     factors = load(data_dir, {(m, w, c) for m, _, _, c in plan for w in ("vw", "vwc")})
     rets = betas.prices([t for _, t, _, _ in plan], min(f.index[0] for f in factors.values()) - pd.Timedelta(days=10))
     out = {"generated": date.today().isoformat(), "factors": betas.FF6, "markets": {}}

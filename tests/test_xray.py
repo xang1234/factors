@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import re
@@ -9,7 +10,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from factors import betas, xray
+from factors import xray
+
+betas = importlib.import_module("factors.betas")
 
 ROOT = Path(__file__).parents[1]
 OUTPUT = ROOT / "output"
@@ -33,6 +36,7 @@ def mix(f, loads, seed, lag=None):
 
 def fake_yahoo(monkeypatch, series):
     monkeypatch.setattr(betas, "prices", lambda tickers, start: {t: series.get(t, pd.Series(dtype=float)) for t in tickers})
+    monkeypatch.setattr(betas, "currency_of", lambda t: next((c for sfx, c in betas.SUFFIX.items() if t.upper().endswith(sfx)), "USD"))
 
 
 def test_build_fits_each_fund_on_its_market_in_its_currency(monkeypatch):

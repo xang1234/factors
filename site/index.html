@@ -381,7 +381,9 @@ function regress(asset, F, cols, lag = false) {
     attrib[c] = (beta * X.reduce((s, row) => s + row[a], 0) * 252) / n;
   });
   const notes = [[`R2 ${r2.toFixed(2)} below 0.7: the factors explain little of this asset; alpha not meaningful`, r2 < 0.7],
-    [`only ${n} days: too few for stable betas`, n < 60], ["alpha not significant (|t| below 2)", Math.abs(alphaT) < 2],
+    [`only ${n} days: too few for stable betas`, n < 60],
+    ["short sample (<3 years): betas are reliable, alpha and factor premia are not", n < 756],
+    ["alpha not significant (|t| below 2)", Math.abs(alphaT) < 2],
     ["the asset moves under 0.1% a day: returns must be percent (1.0 is 1%), not fractions", Math.sqrt(sst / n) < 0.1]];
   return { n, first: ymd(days[0]), last: ymd(days[n - 1]), r2, alpha_ann_pct: b[0] * 252, alpha_t: alphaT, betas,
            notes: notes.filter(([, hit]) => hit).map(([note]) => note), attrib, excess_ann_pct: ym * 252 };
@@ -729,13 +731,19 @@ function draw() {
   more.hidden = rows.length <= cap;
   more.textContent = `Show all ${rows.length} ${freq === "daily" ? "days" : "months"}`;
 
-  $("#pysnip").textContent = `import io, urllib.request
-import pandas as pd
+  const ccyArg = D.local ? `, currency="${CCY[market]}"` : "";
+  const wArg = s.w === "vwc" ? `, weighting="vwc"` : "";
+  $("#pysnip").textContent = `# pip install fama-french-factors
+import factors
+df = factors.load("${market}"${wArg}${ccyArg})
 
+# or without installing:
+import io, urllib.request, pandas as pd
 url = "${REPO}/releases/latest/download/${csv(market, s.w, D.local)}"
 text = urllib.request.urlopen(url).read().decode()
-df = pd.read_csv(io.StringIO(text[text.index("\\n,") + 1:]), index_col=0, na_values=["-99.99"]).dropna()
-df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")  # daily returns in percent`;
+table = text[text.index("\\n,") + 1:].split("\\n\\n")[0]
+df = pd.read_csv(io.StringIO(table), index_col=0, na_values=["-99.99", "-999"])
+df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")`;
 
   const links = $("#links");
   links.replaceChildren("Files: ");

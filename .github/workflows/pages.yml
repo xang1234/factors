@@ -46,7 +46,7 @@ jobs:
       - name: Fit the fund X-ray on Yahoo prices
         continue-on-error: true
         timeout-minutes: 5
-        run: uv run --locked python -m factors.xray --data-dir site/data --out site/data/etf_betas.json
+        run: uv run --locked --no-dev python -m factors.xray --data-dir site/data --out site/data/etf_betas.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

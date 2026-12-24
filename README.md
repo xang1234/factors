@@ -27,7 +27,7 @@ The dashboard shows each market in USD or in its own currency. Its **Fund X-Ray*
 import factors
 
 df = factors.load("US")                                  # nightly daily factors, in percent
-full = factors.load_extended("US")                       # Ken French history since 1926 + our nightly tail
+full = factors.load_extended("US")                       # Ken French history since July 1963 + our nightly tail (JP since July 1990)
 res = factors.betas("US", ["SPY", "MTUM", "IWM"])        # FF6 betas, t-stats, R2
 attr = factors.attribution("US", ["MTUM"])               # return decomposition by factor
 port = factors.portfolio_betas("US", {"SPY": 0.6, "IWM": 0.4})
@@ -112,9 +112,9 @@ The server reads the release files above, cached for 12 hours, and gives the age
 
 | tool | what |
 |---|---|
-| `factor_returns` | a market's daily or monthly factor returns as CSV, in percent, USD or local currency; `extend=True` for `US` or `JP` prepends Ken French's history |
-| `factor_betas` | OLS betas, t-stats, R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV), against factors in the tickers' own currency (JPY for `7203.T`); `start` and `end` bound the window; `lag` for a US-listed ETF of an Asian market |
-| `factor_attribution` | splits an asset's cumulative return into each factor's contribution (beta times the factor's return), alpha, and the idiosyncratic rest |
+| `factor_returns` | a market's daily or monthly factor returns as CSV, in percent, USD or local currency; `extend=True` for `US` (since July 1963) or `JP` (since July 1990) prepends Ken French's history |
+| `factor_betas` | OLS betas, t-stats, R², adj. R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV), against factors in the tickers' own currency (JPY for `7203.T`); `start` and `end` bound the window; `lag` for a US-listed ETF of an Asian market |
+| `factor_attribution` | splits an asset's compounded return (`total_return_pct`) into Carino-linked contributions from `rf`, each factor, and `alpha_and_residual` |
 | `portfolio_betas` | betas and attribution of a `{ticker: weight}` portfolio |
 | `factor_quality` | the market's validation report: correlation and tracking error against Ken French, AQR and JKP |
 
@@ -137,7 +137,7 @@ factors attribution US MTUM --start 2026-01-01 # cumulative return by factor
 factors returns US --extend --monthly          # Ken French's history, then ours
 ```
 
-`--vwc` uses capped weights, `--bab` adds BAB, and `--lag` adds the next session's factors for an asset that trades after the market closes. `--csv portfolio.csv` reads a portfolio from a file. `--json` and `--md` change the output format.
+`--vwc` uses capped weights, `--bab` adds BAB, and `--lag` adds the next session's factors for an asset that trades after the market closes. `--csv portfolio.csv` reads daily returns in percent (`date` plus one column per asset; a lone `return` column takes the file's name). `--json` and `--md` change the output format.
 
 ## The factors
 
