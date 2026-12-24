@@ -1,4 +1,5 @@
-# Deploys site/ to GitHub Pages with the latest-daily release assets copied into site/data/.
+# Deploys site/ to GitHub Pages with the latest-daily release assets copied into site/data/,
+# and the fund X-ray (factors.xray) fitted on them into site/data/etf_betas.json.
 # Release download URLs redirect without CORS headers, so the page reads same-origin copies.
 # factors-ops sends the factors-published dispatch after each publish.
 name: pages
@@ -6,7 +7,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [site/**, .github/workflows/pages.yml]
+    paths: [site/**, src/factors/xray.py, .github/workflows/pages.yml]
   repository_dispatch:
     types: [factors-published]
   workflow_dispatch:
@@ -37,6 +38,15 @@ jobs:
           else
             echo "::warning::no latest-daily release yet; deploying the page without data"
           fi
+      # The page explains a missing etf_betas.json, so neither step may hold the deploy back.
+      - uses: astral-sh/setup-uv@v6
+        continue-on-error: true
+        with:
+          enable-cache: true
+      - name: Fit the fund X-ray on Yahoo prices
+        continue-on-error: true
+        timeout-minutes: 5
+        run: uv run --locked python -m factors.xray --data-dir site/data --out site/data/etf_betas.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
