@@ -121,6 +121,8 @@ def test_the_pages_parsers_and_regression_match_betas(tmp_path):
     plain = js["plain"]
     assert [round(plain["betas"][c]["beta"], 1) for c in ("Mkt-RF", "SMB", "HML", "UMD")] == [1.1, 0.3, -0.2, 0.1]
     assert abs(sum(plain["attrib"].values()) + plain["alpha_ann_pct"] - plain["excess_ann_pct"]) < 1e-9
+    lagged = js["lag"]
+    assert abs(sum(lagged["attrib"].values()) + lagged["alpha_ann_pct"] - lagged["excess_ann_pct"]) < 1e-9
 
     assert js["kf"] == {"cols": list(us.columns), "n": len(us), "missing": [None, 0.0001]}
     assert (js["val"]["factor"], js["val"]["benchmark"]) == ("Mkt-RF", "KF Mkt-RF")

@@ -32,7 +32,12 @@ FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB4WK"  # FRED's CDN
 
 
 def _bill(raw: bytes) -> pd.Series:
-    rate = pd.read_csv(io.BytesIO(raw), index_col=0, parse_dates=True, na_values=".").iloc[:, 0].dropna()
+    df = pd.read_csv(io.BytesIO(raw), index_col=0, na_values=".")
+    if df.shape[1] < 1:
+        raise ValueError("FRED DTB4WK: no rate column")
+    idx = pd.to_datetime(df.index, errors="coerce")
+    vals = pd.to_numeric(df.iloc[:, 0], errors="coerce")
+    rate = pd.Series(vals.to_numpy(float), index=idx).loc[idx.notna()].dropna().sort_index()
     if rate.empty:
         raise ValueError("FRED DTB4WK: no rates")
     return rate
@@ -70,11 +75,11 @@ def us_rf(days: pd.DatetimeIndex, asof: pd.Timestamp | None = None) -> pd.Series
     kf = until(daily(US_RF, asof)["RF"], asof)
     out = kf.reindex(days)
     out.attrs |= {"through": kf.index.max(), "source": SOURCE}
-    after = days[days > kf.index.max()]
+    after = days[days.to_period("M") > kf.index.max().to_period("M")]
     rate = bill(asof) if len(after) else None
     for m in [] if rate is None else after.to_period("M").unique():
         before = rate[rate.index < m.start_time]
-        if len(before):
+        if len(before) and before.index[-1].to_period("M") == m - 1:
             month = before.iloc[-1] / 100 * m.days_in_month / 360
             out[after[after.to_period("M") == m]] = round((1 + month) ** (1 / len(pd.bdate_range(m.start_time, m.end_time))) - 1, 4)
     if out[after].notna().any():

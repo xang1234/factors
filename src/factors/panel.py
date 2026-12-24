@@ -469,7 +469,7 @@ def build(listings: pd.DataFrame, firms: dict[int, pd.Series] | None = None, aso
     # may be a price on a basis the count is not (3676.T's squeeze-out close of 2026-12-10, its
     # consolidation's 3 million times the day before, on no trade): ME takes the close before it
     unknown = (flags & FLAGS["U"]).astype(bool)
-    basis = close.mask(unknown, close.mask(unknown).ffill(limit=5).shift(1))
+    basis = close.mask(unknown, close.mask(unknown).shift(1))
     me = (basis.ffill(limit=5) * shares.reindex(columns=close.columns)).where(lambda x: x > 0)
     if firms:
         whole = me

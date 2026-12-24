@@ -224,6 +224,18 @@ def test_portfolio_rebalanced_daily_or_held(yahoo, published):
         fit_portfolio("US", {"AAA": 1, "NOPE": 1}, cols=COLS)
 
 
+def test_portfolio_buy_and_hold_does_not_drift_before_factor_start(yahoo, published):
+    f, _ = factors(300)
+    published(f)
+    pre = pd.bdate_range("2025-06-20", periods=7)
+    a = pd.concat([pd.Series(50.0, index=pre), f["RF"] + f["Mkt-RF"]])
+    b = pd.concat([pd.Series(-10.0, index=pre), f["RF"] + 0.5 * f["SMB"]])
+    yahoo(closes({"AAA": a, "BBB": b}), {"AAA": "USD", "BBB": "USD"})
+    held = fit_portfolio("US", {"AAA": 0.5, "BBB": 0.5}, cols=COLS, rebalance="none")
+    grown = 0.5 * (1 + a.loc[f.index] / 100).prod() + 0.5 * (1 + b.loc[f.index] / 100).prod() - 1
+    assert held["first"] == f"{f.index[0]:%Y-%m-%d}" and held["total_return_pct"] == pytest.approx(100 * grown, abs=1e-3)
+
+
 def kf_zip(name: str, f: pd.DataFrame, japan: bool = False) -> bytes:
     """f as Ken French ships a daily file: a zip of one CSV, notes, the table, a copyright line,
     CRLF line ends; Japan's pad each cell with spaces."""

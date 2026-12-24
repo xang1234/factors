@@ -73,7 +73,7 @@ def run_returns(args) -> int:
         f = load_extended(args.market, "vwc" if args.vwc else "vw", freq, args.start, args.end)
     else:
         f = load(args.market, "vwc" if args.vwc else "vw", args.currency or "USD", freq, args.start, args.end)
-    f = f.head(args.head) if args.head else f.tail(args.tail) if args.tail else f
+    f = f.head(args.head) if args.head is not None else f.tail(args.tail) if args.tail is not None else f
     if args.monthly:
         f.index = f.index.strftime("%Y-%m")
     sys.stdout.write(f.round(4).to_csv(index_label="date", date_format="%Y-%m-%d"))

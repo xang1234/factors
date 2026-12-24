@@ -80,6 +80,11 @@ def test_a_squeeze_outs_consolidated_last_close_never_sets_its_me(monkeypatch):
     for d in carried:
         me = p.me.loc[d].dropna()
         assert (me > top90_cut(pd.DataFrame({"me": me}))).sum() > 1, d  # big is the market's largest stocks, not 3676.T alone
+    # a >5-session gap before a U-day does not get a second 5-session carry (no 11-session stale carry)
+    gapped = pd.concat([prices[prices["symbol"] != "3676.T"], prices[prices["symbol"] == "3676.T"].iloc[[0, last]]], ignore_index=True)
+    monkeypatch.setattr(yf, "load_prices", lambda symbols, asof=None: gapped)
+    pg = panels.build(pd.DataFrame({"symbol": [*others, "3676.T"], "exchange": "Prime", "asof": days[0]}))
+    assert pd.isna(pg.me.loc[days[last], "3676.T"])
 
 
 def test_a_crash_is_a_return_and_keeps_the_history_before_it(monkeypatch):

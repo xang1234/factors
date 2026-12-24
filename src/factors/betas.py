@@ -145,6 +145,8 @@ def prices(tickers: list[str], start) -> dict[str, pd.Series]:
         return {}
     import yfinance as yf
     close = yf.download(tickers, start=start, auto_adjust=True, progress=False)["Close"]
+    if isinstance(close, pd.Series):
+        close = close.to_frame(tickers[0])
     # each on its own trading days, so another ticker's holiday costs it no day
     return {t: close[t].dropna().pct_change().mul(100).dropna() if t in close else pd.Series(dtype=float) for t in tickers}
 
@@ -244,9 +246,10 @@ def regress(returns: pd.Series, factors: pd.DataFrame, cols: list[str], lag: boo
         parts = np.column_stack([d["RF"], (A * b) @ W.T])  # each day's rf and beta x factor, in percent
         total = np.expm1(np.log1p(r).sum())
         contributions = dict(zip(["rf", *cols], np.round((carino(r) / carino(total)) @ parts, 4).tolist()))
-        res |= {"total_return_pct": round(float(total * 100), 4),
+        total_pct = round(float(total * 100), 4)
+        res |= {"total_return_pct": total_pct,
                 # alpha and residual are the rest of each day, so linked they are the rest of the total
-                "contributions_pct": contributions | {"alpha_and_residual": round(float(total * 100) - sum(contributions.values()), 4)},
+                "contributions_pct": contributions | {"alpha_and_residual": round(total_pct - sum(contributions.values()), 4)},
                 "method": "Carino-linked: each day's rf, beta x factor and alpha+residual parts, scaled by ln(1+r)/r over ln(1+R)/R, sum exactly to the compounded total R"}
     return res
 
@@ -286,7 +289,7 @@ def setup(market: str, tickers: list[str], cols: list[str], weighting: str, curr
     f = load_factors(market, weighting, currency)
     if unknown := set(cols) - set(f.columns.drop("RF")):
         raise ValueError(f"unknown factors {sorted(unknown)}; {market.upper()} has {', '.join(f.columns.drop('RF'))}")
-    return f, currency.upper(), quoted
+    return f, (currency or "USD").upper(), quoted
 
 
 def since(f: pd.DataFrame, start: str | None):
@@ -346,8 +349,10 @@ def fit_portfolio(market: str, weights: dict[str, float], cols: list[str] = FF6,
     r = pd.DataFrame(prices(tickers, since(f, start)), columns=tickers)
     if missing := [t for t in tickers if r[t].dropna().empty]:
         raise ValueError(f"Yahoo has no prices for {', '.join(missing)}")
-    # the days all of them trade through; a ticker's market holiday inside is a day its price stands
-    r = span(r.loc[r.apply(pd.Series.first_valid_index).max():r.apply(pd.Series.last_valid_index).min()], start, end).fillna(0) / 100
+    # the days all of them trade through, clamped to the factors' span so buy-and-hold never drifts before day 0
+    lo = max(r.apply(pd.Series.first_valid_index).max(), f.index[0])
+    hi = min(r.apply(pd.Series.last_valid_index).min(), f.index[-1])
+    r = span(r.loc[lo:hi], start, end).fillna(0) / 100
     held = w / w.sum()
     if rebalance == "daily":
         p = r @ held

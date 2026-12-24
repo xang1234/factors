@@ -471,6 +471,21 @@ def test_us_rf_past_kens_last_month_is_built_as_he_builds_his_from_freds_bill_ra
         assert rf[:"2026-10-31"].round(6).eq(0.0001).all() and rf["2026-11"].round(6).eq(0.0002).all(), asof
         assert rf.attrs["through"] == pd.Timestamp("2026-11-30") and "DTB4WK" in rf.attrs["source"]
     assert asked == [kf.FRED]  # the live night asked once
+    # HTML error response on HTTP 200 falls back to cached vintage; stale FRED never fills months
+    # beyond m-1; non-US session on a US month-end holiday in KF's last month is not overwritten
+    class _Html:
+        content = b"<html><body>Service unavailable</body></html>"
+        def raise_for_status(self): pass
+    monkeypatch.setattr(kf.requests, "get", lambda url, timeout: _Html())
+    days_ext = pd.bdate_range("2026-09-28", "2026-12-31")
+    rf = kf.us_rf(days_ext)  # live: HTML fails validation -> uses 20261201 copy (last obs 2026-10-30 -> fills Oct & Nov, not Dec)
+    assert rf["2026-10"].round(6).eq(0.0001).all() and rf["2026-11"].round(6).eq(0.0002).all() and rf["2026-12"].isna().all()
+    assert rf.attrs["through"] == pd.Timestamp("2026-11-30")
+    # non-US trading day at end of KF's last month (e.g. Sep 30 if KF ended Sep 29) stays NaN for ffill, not FRED
+    rows_short = [f"{d:%Y%m%d},0.1,0.1,0.1,0.1,0.1,0.01" for d in days[days <= "2026-09-29"]]
+    cache.write_atomic(tmp_path / "kf" / "20261201" / f"{kf.US_RF}.csv", "\n".join(["x", "", ",Mkt-RF,SMB,HML,RMW,CMA,RF", *rows_short, ""]).encode("latin-1"))
+    rf_hol = kf.us_rf(pd.bdate_range("2026-09-28", "2026-09-30"), asof=night)
+    assert pd.isna(rf_hol.loc["2026-09-30"]) and rf_hol.attrs["source"] == kf.SOURCE
 
 
 def test_taiwan_rate_joins_the_csv_and_the_pages_after_its_last_day(monkeypatch):

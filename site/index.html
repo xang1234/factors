@@ -367,18 +367,28 @@ function regress(asset, F, cols, lag = false) {
   const b = matmul(inv, matmul(Xt, y.map((v) => [v]))).map(([v]) => v);
   const e = y.map((v, t) => v - X[t].reduce((s, x, j) => s + x * b[j], 0));
   const u = X.map((row, t) => row.map((x) => x * e[t]));
-  const S = inv.map((_, i) => inv.map((_, j) => {
+  const Sw = inv.map((_, i) => inv.map((_, j) => {
     let s = 0;
-    for (let t = 0; t < n; t++) s += u[t][i] * u[t][j] + (lag && t ? 0.5 * (u[t][i] * u[t - 1][j] + u[t - 1][i] * u[t][j]) : 0);
+    for (let t = 0; t < n; t++) s += u[t][i] * u[t][j];
     return s;
   }));
-  const cov = matmul(matmul(inv, S), inv).map((row) => row.map((v) => (v * n) / (n - k)));
-  const r2 = 1 - e.reduce((s, v) => s + v * v, 0) / sst, alphaT = b[0] / Math.sqrt(cov[0][0]);
+  const S = lag ? inv.map((_, i) => inv.map((_, j) => {
+    let s = Sw[i][j];
+    for (let t = 1; t < n; t++) s += 0.5 * (u[t][i] * u[t - 1][j] + u[t - 1][i] * u[t][j]);
+    return s;
+  })) : Sw;
+  const white = matmul(matmul(inv, Sw), inv).map((row) => row.map((v) => (v * n) / (n - k)));
+  const cov = lag ? matmul(matmul(inv, S), inv).map((row) => row.map((v) => (v * n) / (n - k))) : white;
+  const r2 = 1 - e.reduce((s, v) => s + v * v, 0) / sst;
+  const alphaVar = cov[0][0] > 0 ? cov[0][0] : white[0][0];
+  const alphaT = b[0] / Math.sqrt(alphaVar);
   const betas = {}, attrib = {};
   cols.forEach((c, j) => {
     const a = 1 + j, z = 1 + m + j, beta = b[a] + (lag ? b[z] : 0);
-    betas[c] = { beta, t: beta / Math.sqrt(cov[a][a] + (lag ? cov[z][z] + 2 * cov[a][z] : 0)) };
-    attrib[c] = (beta * X.reduce((s, row) => s + row[a], 0) * 252) / n;
+    const v = cov[a][a] + (lag ? cov[z][z] + 2 * cov[a][z] : 0);
+    const wv = white[a][a] + (lag ? white[z][z] + 2 * white[a][z] : 0);
+    betas[c] = { beta, t: beta / Math.sqrt(v > 0 ? v : wv) };
+    attrib[c] = ((b[a] * X.reduce((s, row) => s + row[a], 0) + (lag ? b[z] * X.reduce((s, row) => s + row[z], 0) : 0)) * 252) / n;
   });
   const notes = [[`R2 ${r2.toFixed(2)} below 0.7: the factors explain little of this asset; alpha not meaningful`, r2 < 0.7],
     [`only ${n} days: too few for stable betas`, n < 60],
@@ -755,9 +765,9 @@ df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")`;
 
 // Shades a beta whose distance from neutral (1 for the market, 0 for a style) has |t| of 2 or more.
 function tiltCell(c, b, contrib) {
-  const dev = b.beta - (c === "Mkt-RF" ? 1 : 0), se = Math.abs(b.beta / b.t);
+  const dev = b.beta - (c === "Mkt-RF" ? 1 : 0), se = b.t ? Math.abs(b.beta / b.t) : 0;
   const td = el("td", { title: `${STYLE[c]} beta ${num(b.beta, 2)}, t ${num(b.t, 1)}${contrib == null ? "" : `, ${pct(contrib / 100, 1)} a year of return`}` }, num(b.beta, 2));
-  if (Math.abs(dev / se) >= 2) {
+  if (se && Math.abs(dev / se) >= 2) {
     td.style.background = `color-mix(in srgb, var(${dev > 0 ? "--series-1" : "--neg"}) ${(Math.min(1, Math.abs(dev) / 0.6) * 34).toFixed(0)}%, transparent)`;
   }
   return td;
@@ -793,7 +803,8 @@ async function xray() {
       }
       t.append(tr);
     }
-    $("#etfnote").textContent = `Daily ${w} factors, ${ends.sort()[0]} → ${ends.pop()}, each fund in its own quote currency. Shaded: a beta 2 standard errors or more from neutral (1 for the market, 0 for a style), blue above and red below. Grey alpha: |t| under 2. † listed in New York, after this market closes: each beta adds the next session's, with Newey-West t. Fitted ${ETF.generated}.`;
+    const spanText = ends.length ? `${ends.sort()[0]} → ${ends.pop()}, ` : "";
+    $("#etfnote").textContent = `Daily ${w} factors, ${spanText}each fund in its own quote currency. Shaded: a beta 2 standard errors or more from neutral (1 for the market, 0 for a style), blue above and red below. Grey alpha: |t| under 2. † listed in New York, after this market closes: each beta adds the next session's, with Newey-West t. Fitted ${ETF.generated}.`;
   }
   $("#pfagainst").textContent = `${country}'s ${w} factors in ${ccy} (switch currency above to match your returns)`;
   if (pfSample) sample();

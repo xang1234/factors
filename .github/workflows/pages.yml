@@ -7,7 +7,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [site/**, src/factors/xray.py, .github/workflows/pages.yml]
+    paths: [site/**, src/factors/xray.py, src/factors/betas.py, .github/workflows/pages.yml]
   repository_dispatch:
     types: [factors-published]
   workflow_dispatch:
