@@ -4,12 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Factor Returns</title>
-<link rel="icon" href="data:,">
-<meta name="description" content="Daily Fama-French factor returns (MKT-RF, SMB, HML, RMW, CMA, UMD, STR, HML Devil, BAB) for the US, Japan, Hong Kong, Singapore, Korea and Taiwan, built point-in-time from free data and updated nightly, about two months before Ken French.">
-<meta name="keywords" content="Fama-French, factor returns, asset pricing, momentum, betting against beta, HML Devil, Japan, Hong Kong, Singapore, Korea, Taiwan">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191919'/%3E%3Cpath d='M6 23l6-7 5 4 9-12' fill='none' stroke='%23338ced' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="description" content="Daily Fama-French factor returns (MKT-RF, SMB, HML, RMW, CMA, UMD, STR, HML Devil, BAB) for the US, Japan, Hong Kong, Singapore, Korea and Taiwan, built point-in-time from free data and updated nightly, about two months before Ken French. X-ray any fund's factor betas in your browser.">
+<meta name="keywords" content="Fama-French, factor returns, asset pricing, momentum, betting against beta, HML Devil, factor betas, ETF, Japan, Hong Kong, Singapore, Korea, Taiwan">
+<meta property="og:type" content="website">
 <meta property="og:title" content="Daily Factor Returns">
 <meta property="og:description" content="Daily Fama-French factor returns (MKT-RF, SMB, HML, RMW, CMA, UMD, STR, HML Devil, BAB) for the US, Japan, Hong Kong, Singapore, Korea and Taiwan, built point-in-time from free data and updated nightly, about two months before Ken French.">
 <meta property="og:url" content="https://xang1234.github.io/factors/">
+<meta property="og:image" content="https://xang1234.github.io/factors/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Daily factor returns: cumulative MKT-RF, SMB, HML, RMW, CMA and UMD for the US since July 2025">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://xang1234.github.io/factors/og.png">
 <style>
 :root {
   color-scheme: light;
@@ -24,6 +31,10 @@
   --accent: #1b64be;
   --pos: #1f9d55;
   --neg: #d64545;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --serious: #f18a59;
+  --crit: #dc3c3d;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -42,6 +53,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0; background: var(--surface-0); color: var(--text-primary);
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -51,11 +63,14 @@ main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
 h1 { font-size: 1.4rem; margin: 0; }
 h2 { font-size: 1.05rem; margin: 28px 0 10px; }
 a { color: var(--accent); }
+code, pre, textarea { font: .8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .muted { color: var(--text-secondary); }
 header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 18px; }
 .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 button { font: inherit; color: var(--text-primary); cursor: pointer; }
+.btn { background: var(--surface-1); border: 1px solid var(--border); border-radius: 7px; padding: 4px 12px; min-height: 32px; }
+.btn.primary { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
 .seg { display: inline-flex; flex-wrap: wrap; }
 .seg button {
   background: var(--surface-1); border: 1px solid var(--border); border-left-width: 0; border-radius: 0;
@@ -76,6 +91,13 @@ button { font: inherit; color: var(--text-primary); cursor: pointer; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 18px; }
 .tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 .tile .big { font-size: 1.9rem; font-weight: 650; line-height: 1.1; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; flex: none; }
+.dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.serious { background: var(--serious); } .dot.crit { background: var(--crit); }
+.pill { display: inline-flex; align-items: center; margin: 6px 0 2px; padding: 1px 9px; border: 1px solid var(--border); border-radius: 999px; font-size: .75rem; color: var(--text-secondary); }
+.banner { margin-top: 14px; padding: 10px 14px; background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: 8px; font-size: .9rem; }
+.banner.info { border-left-color: var(--accent); }
+.banner:empty { display: none; }
+.banner .btn { margin-left: 8px; font-size: .85rem; min-height: 28px; padding: 2px 10px; }
 .range { font-size: .85rem; }
 .range button.link { background: none; border: 0; color: var(--accent); padding: 0 0 0 6px; text-decoration: underline; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
@@ -106,10 +128,32 @@ th:first-child, td:first-child { text-align: left; position: sticky; left: 0; ba
 th { color: var(--text-secondary); font-weight: 500; }
 tr:last-child td { border-bottom: 0; }
 td.heat { font-variant-numeric: tabular-nums; }
+#etfs td:first-child { white-space: normal; min-width: 150px; }
+#etfs td:first-child small { display: block; color: var(--text-secondary); }
+#etfs th:last-child, #etfs td.take { text-align: left; }
+#etfs td.take { white-space: normal; min-width: 260px; color: var(--text-secondary); font-size: .8rem; }
 .more { margin-top: 10px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px; }
 .note { font-size: .8rem; margin: 6px 0 0; }
 #msg:empty { display: none; }
 #msg { margin-top: 18px; padding: 14px; border: 1px dashed var(--border); border-radius: 10px; }
+.pf textarea {
+  display: block; width: 100%; min-height: 150px; resize: vertical; padding: 10px; margin-bottom: 10px;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px;
+}
+.pf textarea.drag { border-color: var(--accent); outline: 2px dashed var(--accent); }
+.pf label { font-size: .85rem; }
+.pfgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.pfgrid table td:first-child { position: static; }
+.pfgrid tr.sum td { border-top: 1px solid var(--border); font-weight: 600; }
+.attr { display: block; width: 100%; max-width: 420px; overflow: visible; }
+.attr text { font-size: 12px; fill: var(--text-primary); }
+.attr text.v { fill: var(--text-secondary); }
+.notes { margin: 10px 0 0; padding-left: 18px; font-size: .8rem; color: var(--text-secondary); }
+.use { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; }
+.snip { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px 10px 14px; }
+.snip > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.snip pre { margin: 6px 0 0; overflow-x: auto; font-size: .75rem; }
+.snip .btn { font-size: .75rem; min-height: 26px; padding: 1px 9px; }
 footer { margin-top: 32px; font-size: .8rem; }
 @media (max-width: 600px) {
   .hint { display: none; }
@@ -119,6 +163,7 @@ footer { margin-top: 32px; font-size: .8rem; }
   .tile:last-child { grid-column: 1 / -1; }
   .markets button { padding: 6px 8px; }
   .markets .flag { margin-right: 3px; }
+  .use { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
 </head>
@@ -135,18 +180,24 @@ footer { margin-top: 32px; font-size: .8rem; }
         <button data-w="vw" title="Value weights">vw</button>
         <button data-w="vwc" title="Value weights capped at the NYSE 80th percentile">vwc</button>
       </div>
+      <div class="seg" id="ccy" role="group" aria-label="Currency" hidden>
+        <button data-c="usd" title="USD returns over the US T-bill">USD</button>
+        <button data-c="local" title="Local-currency returns over the local overnight rate"></button>
+      </div>
     </div>
   </header>
 
   <div id="msg" role="status"></div>
+  <div id="banner" class="banner" role="note"></div>
   <section id="tiles" class="tiles" aria-label="Summary"></section>
 
   <div class="tabs" role="tablist">
     <button role="tab" data-tab="charts">Charts</button>
     <button role="tab" data-tab="table">Table</button>
+    <button role="tab" data-tab="xray">Fund X-Ray</button>
   </div>
 
-  <div class="bar">
+  <div class="bar" id="controls">
     <div class="group">
       <div class="seg small" id="presets" role="group" aria-label="Date range">
         <button data-p="1">1M</button><button data-p="3">3M</button><button data-p="6">6M</button><button data-p="ytd">YTD</button><button data-p="all">All</button>
@@ -181,24 +232,43 @@ footer { margin-top: 32px; font-size: .8rem; }
     <button class="more" id="more" hidden></button>
   </section>
 
+  <section id="xray" hidden>
+    <h2 id="etftitle"></h2>
+    <div class="table-wrap" id="etfwrap"><table id="etfs"></table></div>
+    <p class="note muted" id="etfnote"></p>
+
+    <h2>X-ray your own portfolio</h2>
+    <p class="muted" style="margin-top:0">Paste or drop daily returns as <code>date,return</code>, a fund's or your own, and get their factor betas against <span id="pfagainst"></span>. It runs in your browser; nothing is uploaded.</p>
+    <div class="pf">
+      <textarea id="pfin" spellcheck="false" aria-label="Daily returns, one date,return per line" placeholder="date,return&#10;2025-07-01,0.42&#10;2025-07-02,-0.13&#10;…  percent (0.42 is 0.42%) or decimals (0.0042)"></textarea>
+      <div class="group">
+        <button class="btn primary" id="pfrun">Analyze</button>
+        <button class="btn" id="pfsample">Load sample portfolio</button>
+        <button class="btn" id="pfopen">Open CSV…</button>
+        <input type="file" id="pffile" accept=".csv,.txt,text/csv,text/plain" hidden>
+        <label title="A US-listed fund of an Asian market trades after that market closes: each beta then adds the next session's, with Newey-West t"><input type="checkbox" id="pflag"> listed in New York, after this market closes</label>
+      </div>
+      <p class="note muted" id="pfsamplenote"></p>
+    </div>
+    <div id="pfout"></div>
+  </section>
+
+  <section aria-labelledby="usetitle">
+    <h2 id="usetitle">Use this data</h2>
+    <div class="use">
+      <div class="snip"><div><span class="muted">Python, pandas</span><button class="btn" data-copy="pysnip">Copy</button></div><pre><code id="pysnip"></code></pre></div>
+      <div class="snip"><div><span class="muted">Claude Code or any MCP client</span><button class="btn" data-copy="mcpsnip">Copy</button></div><pre><code id="mcpsnip">claude mcp add factors -- uvx fama-french-factors</code></pre></div>
+    </div>
+  </section>
+
   <footer class="muted" id="links"></footer>
 </main>
 
 <script>
 // ponytail: plain SVG small multiples, no chart lib; one series per chart needs nothing more.
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => document.querySelectorAll(s);
-const el = (tag, attrs = {}, text) => {
-  const n = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-  if (text != null) n.textContent = text;
-  return n;
-};
-const pct = (x, d = 2) => (x == null || isNaN(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(d) + "%");
+
+// ---- pure: parsing and regression, no DOM; tests/test_xray.py runs this block in node ----
 const ymd = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-const START = "20250701";
-const MARKETS = [["US", "🇺🇸", "United States"], ["JP", "🇯🇵", "Japan"], ["HK", "🇭🇰", "Hong Kong"],
-                 ["SG", "🇸🇬", "Singapore"], ["KR", "🇰🇷", "South Korea"], ["TW", "🇹🇼", "Taiwan"]];
 
 // Ken French daily layout: preamble, ",Name,..." header, YYYYMMDD rows in percent until a blank line.
 function parseKF(text) {
@@ -230,35 +300,158 @@ function parseValidation(md, weighting) {
   return body.map((r) => Object.fromEntries(head.map((k, i) => [k, r[i]])));
 }
 
+// Weekdays after the last published day and before today: 0 on a normal morning.
+function behind(last, now = new Date()) {
+  const d = new Date(`${ymd(last)}T12:00:00`), today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+  let n = 0;
+  for (d.setDate(d.getDate() + 1); d < today; d.setDate(d.getDate() + 1)) n += d.getDay() % 6 ? 1 : 0;
+  return n;
+}
+
+// A pasted date,return CSV. A header and unreadable lines are skipped; dates are YYYY-MM-DD,
+// YYYYMMDD or M/D/YYYY; returns are percent when any has a % sign or they move 0.1 or more a day
+// (the 0.1% floor betas.regress warns under), else decimals. Returns percent, as regress wants.
+function parseReturns(text) {
+  const dates = [], r = [], seen = new Set();
+  let sign = false, skipped = 0;
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    const [d = "", v = ""] = line.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
+    const iso = d.match(/^(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})/), us = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    const date = iso ? iso.slice(1).join("") : us ? us[3] + us[1].padStart(2, "0") + us[2].padStart(2, "0") : null;
+    const x = parseFloat(v);
+    if (!date || !isFinite(x)) { if (i) skipped++; return; }
+    if (seen.has(date)) throw new Error(`${ymd(date)} appears twice`);
+    seen.add(date); dates.push(date); r.push(x); sign ||= v.includes("%");
+  });
+  if (!r.length) throw new Error("no date,return lines found");
+  if (r.every((x) => x > 0)) throw new Error("every value is above zero: these look like prices, not daily returns");
+  const mean = r.reduce((a, b) => a + b, 0) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - mean) ** 2, 0) / r.length);
+  const unit = sign || sd >= 0.1 ? "percent" : "decimals";
+  return { dates, r: unit === "percent" ? r : r.map((x) => x * 100), unit, skipped };
+}
+
+const matmul = (A, B) => A.map((row) => B[0].map((_, j) => row.reduce((s, v, k) => s + v * B[k][j], 0)));
+function invert(M) {
+  const k = M.length, tol = 1e-10 * Math.max(...M.map((row, i) => Math.abs(row[i])));
+  const A = M.map((row, i) => [...row, ...row.map((_, j) => +(i === j))]);
+  for (let c = 0; c < k; c++) {
+    let p = c;
+    for (let i = c + 1; i < k; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+    if (!(Math.abs(A[p][c]) > tol)) throw new Error("the factors are collinear over these days");
+    [A[c], A[p]] = [A[p], A[c]];
+    const pivot = A[c][c];
+    A[c] = A[c].map((v) => v / pivot);
+    for (let i = 0; i < k; i++) if (i !== c) { const f = A[i][c]; A[i] = A[i].map((v, j) => v - f * A[c][j]); }
+  }
+  return A.map((row) => row.slice(k));
+}
+
+// factors.betas.regress in JS: OLS of the asset's return over RF on F's cols with an intercept and
+// White (HC1) standard errors; lag adds each factor's next session, sums the two betas, and takes
+// Newey-West errors with one lag. attrib is each beta times its factor's mean over the fitted days,
+// a year of 252. asset: Map of YYYYMMDD to % return; F: { dates, rf, x: { col: [%] } }.
+function regress(asset, F, cols, lag = false) {
+  const m = cols.length, k = 1 + m * (lag ? 2 : 1), X = [], y = [], days = [];
+  F.dates.forEach((d, i) => {
+    const row = [1, ...cols.map((c) => F.x[c][i]), ...(lag ? cols.map((c) => F.x[c][i + 1]) : [])];
+    const a = asset.get(d);
+    if ([a, F.rf[i], ...row].every(Number.isFinite)) { X.push(row); y.push(a - F.rf[i]); days.push(d); }
+  });
+  const n = y.length;
+  if (n <= k + 2) throw new Error(`${n} days in common with the factors, too few to fit`);
+  const ym = y.reduce((s, v) => s + v, 0) / n, sst = y.reduce((s, v) => s + (v - ym) ** 2, 0);
+  if (!sst) throw new Error("the excess return never moves");
+  const Xt = X[0].map((_, j) => X.map((row) => row[j]));
+  const inv = invert(matmul(Xt, X));
+  const b = matmul(inv, matmul(Xt, y.map((v) => [v]))).map(([v]) => v);
+  const e = y.map((v, t) => v - X[t].reduce((s, x, j) => s + x * b[j], 0));
+  const u = X.map((row, t) => row.map((x) => x * e[t]));
+  const S = inv.map((_, i) => inv.map((_, j) => {
+    let s = 0;
+    for (let t = 0; t < n; t++) s += u[t][i] * u[t][j] + (lag && t ? 0.5 * (u[t][i] * u[t - 1][j] + u[t - 1][i] * u[t][j]) : 0);
+    return s;
+  }));
+  const cov = matmul(matmul(inv, S), inv).map((row) => row.map((v) => (v * n) / (n - k)));
+  const r2 = 1 - e.reduce((s, v) => s + v * v, 0) / sst, alphaT = b[0] / Math.sqrt(cov[0][0]);
+  const betas = {}, attrib = {};
+  cols.forEach((c, j) => {
+    const a = 1 + j, z = 1 + m + j, beta = b[a] + (lag ? b[z] : 0);
+    betas[c] = { beta, t: beta / Math.sqrt(cov[a][a] + (lag ? cov[z][z] + 2 * cov[a][z] : 0)) };
+    attrib[c] = (beta * X.reduce((s, row) => s + row[a], 0) * 252) / n;
+  });
+  const notes = [[`R2 ${r2.toFixed(2)} below 0.7: the factors explain little of this asset; alpha not meaningful`, r2 < 0.7],
+    [`only ${n} days: too few for stable betas`, n < 60], ["alpha not significant (|t| below 2)", Math.abs(alphaT) < 2],
+    ["the asset moves under 0.1% a day: returns must be percent (1.0 is 1%), not fractions", Math.sqrt(sst / n) < 0.1]];
+  return { n, first: ymd(days[0]), last: ymd(days[n - 1]), r2, alpha_ann_pct: b[0] * 252, alpha_t: alphaT, betas,
+           notes: notes.filter(([, hit]) => hit).map(([note]) => note), attrib, excess_ann_pct: ym * 252 };
+}
+// ---- end pure ----
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+const el = (tag, attrs = {}, text) => {
+  const n = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+};
+const num = (x, d) => { const a = Math.abs(x).toFixed(d); return (x < 0 && +a ? "−" : "") + a; };
+const pct = (x, d = 2) => {
+  if (x == null || isNaN(x)) return "–";
+  const a = Math.abs(x * 100).toFixed(d);
+  return (+a ? (x > 0 ? "+" : "−") : "") + a + "%";
+};
+const START = "20250701";
+const MARKETS = [["US", "🇺🇸", "United States"], ["JP", "🇯🇵", "Japan"], ["HK", "🇭🇰", "Hong Kong"],
+                 ["SG", "🇸🇬", "Singapore"], ["KR", "🇰🇷", "South Korea"], ["TW", "🇹🇼", "Taiwan"]];
+const CCY = { JP: "JPY", HK: "HKD", SG: "SGD", KR: "KRW", TW: "TWD" };
+const FF6 = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "UMD"];
+const STYLE = { "Mkt-RF": "market", SMB: "size", HML: "value", RMW: "profitability", CMA: "investment", UMD: "momentum" };
+const REPO = "https://github.com/xang1234/factors";
+const csv = (market, w, local) => `${market}_factors_${w}_daily${local ? "_" + CCY[market] : ""}.csv`;
+
 async function get(url) {
   const r = await fetch(url, { cache: "no-cache" });
   if (!r.ok) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { status: r.status });
   return r.text();
 }
 
-// State: market, weighting, tab and layout live in the hash (#US/vw/charts/grid); the zoom is a
-// date range shared by every chart and the table, kept across markets.
-let D = null;          // the loaded market: { key, dates, factors: [{ name, r }], val }
-let zoom = null;       // [fromDate, toDate] or null for everything
+// State: market, weighting, tab, layout and currency live in the hash (#JP/vw/charts/grid/local; a
+// link without the currency reads as USD). The zoom is a date range shared by every chart and the
+// table, kept across markets; a preset (1, 3, 6 months, ytd) resolves against each market's dates.
+let D = null;          // the loaded market: { key, market, w, local, ccy, dates, factors: [{ name, r }], rf, val }
+let zoom = null, preset = null;
 let freq = "daily", showAll = false;
+let ETF;               // data/etf_betas.json once fetched, null when the deploy has none
+let pfRan = false, pfSample = false;
 const state = () => {
-  const [market = "US", w = "vw", tab = "charts", layout = "grid"] = location.hash.slice(1).split("/");
-  return { market, w, tab, layout };
+  const [market = "US", w = "vw", tab = "charts", layout = "grid", ccy = "usd"] = location.hash.slice(1).split("/");
+  return { market, w, tab, layout, ccy, local: ccy === "local" && Object.hasOwn(CCY, market) };
 };
-const go = (patch) => { const s = { ...state(), ...patch }; location.hash = `${s.market}/${s.w}/${s.tab}/${s.layout}`; };
+const go = (patch) => {
+  const s = { ...state(), ...patch };
+  location.hash = [s.market, s.w, s.tab, s.layout, ...(s.ccy === "local" ? ["local"] : [])].join("/");
+};
 
+const monthsBack = (last, k) => {
+  const d = new Date(`${ymd(last)}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - k);
+  return d.toISOString().slice(0, 10).replaceAll("-", "");
+};
 function span() {
-  const { dates } = D;
+  const { dates } = D, last = dates[dates.length - 1];
+  if (preset) zoom = [preset === "ytd" ? `${last.slice(0, 4)}0101` : monthsBack(last, Number(preset)), last];
   let i0 = 0, i1 = dates.length - 1;
   if (zoom) {
     i0 = Math.max(0, dates.findIndex((d) => d >= zoom[0]));
     const j = dates.findLastIndex((d) => d <= zoom[1]);
     i1 = j < 0 ? i1 : j;
-    if (i1 - i0 < 2) { zoom = null; i0 = 0; i1 = dates.length - 1; }
+    if (i1 - i0 < 2) { zoom = preset = null; i0 = 0; i1 = dates.length - 1; }
   }
   return [i0, i1];
 }
-const setZoom = (z) => { zoom = z; showAll = false; draw(); };
+const setZoom = (z, p = null) => { zoom = z; preset = p; showAll = false; draw(); };
 
 function chart(name, dates, r, tall) {
   const wrap = el("div", { class: "chart" });
@@ -275,7 +468,9 @@ function chart(name, dates, r, tall) {
   line(y(hi), "var(--grid)"); line(y(lo), "var(--grid)"); line(y(0), "var(--text-secondary)", "3 3");
   const pts = cum.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(2)}`);
   svg.append(el("svg:path", { d: `M${pts.join("L")}L${W},${y(0)}L0,${y(0)}Z`, fill: "var(--series-1)", opacity: 0.08 }));
-  svg.append(el("svg:path", { d: `M${pts.join("L")}`, fill: "none", stroke: "var(--series-1)", "stroke-width": 2,
+  // a day with no published return is a gap in the line; the area under it carries the last value
+  const d = pts.map((p, i) => (isNaN(r[i]) ? "" : `${i && !isNaN(r[i - 1]) ? "L" : "M"}${p}`)).join("");
+  svg.append(el("svg:path", { d, fill: "none", stroke: "var(--series-1)", "stroke-width": 2,
     "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
   const sel = el("svg:rect", { y: 0, height: H, fill: "var(--accent)", opacity: 0.15, visibility: "hidden" });
   const hair = el("svg:line", { y1: 0, y2: H, stroke: "var(--text-secondary)", "stroke-width": 1, "vector-effect": "non-scaling-stroke", visibility: "hidden" });
@@ -297,7 +492,7 @@ function chart(name, dates, r, tall) {
   const show = (e) => {
     const i = at(e), b = svg.getBoundingClientRect();
     hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
-    tip.replaceChildren(el("b", {}, pct(cum[i])), document.createTextNode(` ${ymd(dates[i])} · day ${pct(r[i])}`));
+    tip.replaceChildren(el("b", {}, pct(cum[i])), document.createTextNode(` ${ymd(dates[i])} · day ${isNaN(r[i]) ? "not published" : pct(r[i])}`));
     tip.hidden = false;
     const px = (x(i) / W) * b.width;
     tip.style.left = Math.min(Math.max(px - tip.offsetWidth / 2, 0), b.width - tip.offsetWidth) + "px";
@@ -323,10 +518,42 @@ function chart(name, dates, r, tall) {
   return wrap;
 }
 
-function tile(label, big, sub) {
+function tile(label, big, sub, extra) {
   const t = el("div", { class: "tile" });
-  t.append(el("div", { class: "muted" }, label), el("div", { class: "big" }, big), el("div", { class: "muted" }, sub));
+  t.append(el("div", { class: "muted" }, label), el("div", { class: "big" }, big), ...(extra ? [extra] : []), el("div", { class: "muted" }, sub));
   return t;
+}
+
+function freshness(last) {
+  const n = behind(last), [cls, word] = n > 8 ? ["crit", "stale: "] : n > 4 ? ["warn", "late: "] : ["good", ""];
+  const p = el("span", { class: "pill", title: "Weekdays between the last published day and today. Each market publishes the night after its close, and a holiday adds a day: amber past 4, red past 8." });
+  p.append(el("i", { class: `dot ${cls}` }), n ? `${word}${n} business day${n > 1 ? "s" : ""} behind` : "up to date");
+  return p;
+}
+
+// The benchmark that tracks a factor best, and how well: high from 0.9 daily correlation, moderate from 0.75.
+const best = (name) => D.val.filter((v) => v.factor === name).sort((a, b) => b["daily corr"] - a["daily corr"])[0];
+const quality = (v) => (v["daily corr"] >= 0.9 ? ["good", "high"] : v["daily corr"] >= 0.75 ? ["warn", "moderate"] : ["serious", "low"]);
+
+function banner(s) {
+  const b = $("#banner"), corr = D.val.map((v) => parseFloat(v["daily corr"])).filter(isFinite);
+  const range = corr.length ? ` (daily correlation ${Math.min(...corr).toFixed(2)} to ${Math.max(...corr).toFixed(2)})` : "";
+  const notes = (anchor) => el("a", { href: `${REPO}/blob/main/docs/NOTES.md#${anchor}` }, "market notes");
+  b.className = "banner";
+  b.replaceChildren();
+  if (s.market === "HK") {
+    b.append(el("b", {}, "Use with care. "), `Hong Kong's factors track AQR's loosely${range}: Yahoo's share counts for H shares mix in mainland shares, and SMB stays near 0.6 under every fix tried. Check each factor in the validation table below and the `, notes("what-limits-hong-kong"), ".");
+  } else if (s.market === "SG") {
+    b.append(el("b", {}, "Use with care. "), `Singapore is small${range}: each big portfolio holds 13 to 19 stocks and many small ones trade rarely, so only the market and monthly SMB are dependable. Check the validation table below and the `, notes("what-limits-singapore"), ".");
+  } else if ((s.market === "KR" || s.market === "TW") && s.w === "vw") {
+    b.className = "banner info";
+    const sw = el("button", { class: "btn" }, "Switch to vwc");
+    sw.onclick = () => go({ w: "vwc" });
+    b.append(el("b", {}, "Tip: "), s.market === "KR"
+      ? "two firms, Samsung Electronics and SK Hynix, held over half of Korea's market value in June 2026, so vw factors are mostly a bet on them. "
+      : "one firm, TSMC, held over a third of Taiwan's market value in June 2026, so vw factors are mostly a bet on it. ",
+      "vwc caps each weight and reads the market better (", notes("what-limits-korea-and-taiwan"), ").", sw);
+  }
 }
 
 const compound = (r) => r.reduce((c, x) => (isNaN(x) ? c : c * (1 + x)), 1) - 1;
@@ -348,24 +575,24 @@ const heat = (x, scale) => {
 };
 
 async function load() {
-  const { market, w } = state();
-  const key = `${market}/${w}`;
+  const { market, w, local } = state();
+  const key = `${market}/${w}/${local}`;
   if (D?.key === key) return true;
   $("#msg").replaceChildren();
-  const csvName = `${market}_factors_${w}_daily.csv`;
+  const csvName = csv(market, w, local);
   let kf;
   try {
     kf = parseKF(await get(`data/${csvName}`));
   } catch (e) {
     D = null;
-    $("#msg").textContent = e.status === 404 ? `No published factors for ${market} yet.` : `Could not load ${csvName}: ${e.message}`;
+    $("#msg").textContent = e.status === 404 ? `No published factors for ${market} yet (${csvName}).` : `Could not load ${csvName}: ${e.message}`;
     return false;
   }
   let val = [];
   try { val = parseValidation(await get(`data/${market}_validation.md`), w); } catch (e) { if (e.status !== 404) console.warn(e); }
-  const keep = kf.dates.map((d, i) => [d, i]).filter(([d]) => d >= START);
+  const keep = kf.dates.map((d, i) => [d, i]).filter(([d]) => d >= START), rf = kf.cols.indexOf("RF");
   const factors = kf.cols.map((c, j) => ({ name: c, r: keep.map(([, i]) => kf.rows[i][j]) })).filter((f) => f.name !== "RF");
-  D = { key, market, w, dates: keep.map(([d]) => d), factors, val };
+  D = { key, market, w, local, ccy: local ? CCY[market] : "USD", dates: keep.map(([d]) => d), factors, rf: keep.map(([, i]) => kf.rows[i][rf]), val };
   return true;
 }
 
@@ -373,58 +600,72 @@ async function render() {
   const s = state();
   $$("#markets button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === s.market));
   $$("#weights button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === s.w));
+  $$("#ccy button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === (s.local ? "local" : "usd")));
+  $("#ccy").hidden = !Object.hasOwn(CCY, s.market);
+  $('#ccy [data-c="local"]').textContent = CCY[s.market] || "";
   $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === s.tab));
   $$("#layout button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.l === s.layout));
   $("#layout").style.visibility = s.tab === "charts" ? "visible" : "hidden";
-  $("#charts").hidden = s.tab !== "charts";
-  $("#table").hidden = s.tab !== "table";
-  if (!(await load())) { for (const id of ["#tiles", "#grid", "#val", "#valnote", "#sum", "#rets", "#links", "#range"]) $(id).replaceChildren(); return; }
+  $("#controls").hidden = s.tab === "xray";
+  for (const tab of ["charts", "table", "xray"]) $(`#${tab}`).hidden = s.tab !== tab;
+  if (!(await load())) {
+    for (const id of ["#banner", "#tiles", "#grid", "#val", "#valnote", "#sum", "#rets", "#etfs", "#etfnote", "#pfout", "#pysnip", "#links", "#range"]) $(id).replaceChildren();
+    return;
+  }
   draw();
+  if (s.tab === "xray") await xray();
 }
 
 function draw() {
-  const s = state(), { market, dates, factors, val } = D;
+  const s = state(), { market, dates, factors, val, ccy } = D;
   const [, flag, country] = MARKETS.find(([m]) => m === market);
   const [i0, i1] = span(), sub = dates.slice(i0, i1 + 1);
   const end = dates[i1], month = end.slice(0, 6), last = dates[dates.length - 1];
   const label = zoom ? "In range" : "Since Jul 2025";
   const title = zoom ? `${ymd(sub[0])} → ${ymd(end)}` : "since July 2025";
 
+  banner(s);
   const kfLast = val.filter((v) => v.benchmark.startsWith("KF")).map((v) => v.last).sort().pop();
   // the other benchmark: AQR's file where it has one (US, JP, HK, SG), else JKP's (KR, TW)
   const other = ["AQR", "JKP"].map((b) => [b, val.filter((v) => v.benchmark.startsWith(b))]).find(([, vs]) => vs.length) || ["AQR", []];
   const [oname, aqr] = other;
   const ahead = kfLast ? dates.filter((d) => ymd(d) > kfLast).length : null;
   $("#tiles").replaceChildren(
-    tile(`${flag} ${country} · data through`, ymd(last), `${dates.length} trading days since ${ymd(dates[0])}`),
+    tile(`${flag} ${country} · data through`, ymd(last), `${dates.length} trading days since ${ymd(dates[0])}`, freshness(last)),
     tile("Ahead of Ken French", ahead == null ? "–" : `${ahead} trading days`, kfLast ? `Ken French data ends ${kfLast}` : "no Ken French file for this market"),
     tile(`${oname} data ends`, aqr.map((v) => v.last).sort().pop() || "–",
       [...new Set(aqr.map((v) => v.last))].length > 1 ? aqr.map((v) => `${v.factor} to ${v.last}`).join(", ") : aqr.length ? `all ${aqr.length} factors it covers` : "no AQR or JKP file for this market"),
   );
 
-  $$("#presets button").forEach((b) => b.setAttribute("aria-pressed", false));
-  if (!zoom) $('#presets [data-p="all"]').setAttribute("aria-pressed", true);
+  $$("#presets button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === (preset || (zoom ? "" : "all"))));
   const range = $("#range");
   range.replaceChildren(`${sub.length} days, ${ymd(sub[0])} → ${ymd(end)}`);
   if (zoom) { const b = el("button", { class: "link" }, "reset zoom"); b.onclick = () => setZoom(null); range.append(" ", b); }
   else range.append(el("span", { class: "hint" }, " · drag across a chart to zoom, double-click to reset"));
 
   // charts
-  $("#charttitle").textContent = `${flag} ${country}: cumulative return, ${title}`;
+  $("#charttitle").textContent = `${flag} ${country}: cumulative return in ${ccy}, ${title}`;
   const grid = $("#grid");
   grid.className = s.layout === "single" ? "grid single" : "grid";
   grid.replaceChildren();
   for (const f of factors) {
     const r = f.r.slice(i0, i1 + 1);
-    const v = val.find((x) => x.factor === f.name);
+    const v = best(f.name);
     const card = el("div", { class: "card" });
     const h = el("h3", {}, f.name);
-    h.append(el("span", { class: "muted" }, v ? `${v.benchmark} · corr ${v["daily corr"]}` : "no benchmark"));
+    const bench = el("span", { class: "muted" });
+    if (v) {
+      const [cls, word] = quality(v);
+      bench.title = `Daily correlation ${v["daily corr"]} with ${v.benchmark} over ${v.days} days: high is 0.9 or more, moderate 0.75 or more`;
+      bench.append(el("i", { class: `dot ${cls}` }), `${word} · ${v.benchmark} · corr ${v["daily corr"]}`);
+    } else bench.textContent = "no daily benchmark";
+    h.append(bench);
     const stats = el("div", { class: "stats" });
     const mtd = compound(f.r.slice(0, i1 + 1).filter((_, i) => dates[i].startsWith(month)));
     for (const [k, x] of [[`Day ${ymd(end).slice(5)}`, f.r[i1]], ["Month to date", mtd], [label, compound(r)]]) {
       const st = el("div", { class: "muted" }, k);
       st.prepend(el("b", {}, pct(x)));
+      if (isNaN(x)) st.title = "not published for this day";
       stats.append(st);
     }
     card.append(h, stats, chart(f.name, sub, r, s.layout === "single"));
@@ -439,13 +680,13 @@ function draw() {
     cols.forEach((c) => head.append(el("th", { scope: "col" }, c === "last" ? "benchmark last" : c)));
     vt.append(head);
     for (const v of val) { const tr = el("tr"); cols.forEach((c) => tr.append(el("td", {}, v[c] ?? ""))); vt.append(tr); }
-    $("#valnote").textContent = `Daily ${s.w} returns on the days both series have, over the whole sample. Benchmark last is the last day the benchmark covers.`;
+    $("#valnote").textContent = `Daily ${s.w} returns on the days both series have, over the whole sample. Benchmark last is the last day the benchmark covers. The check is always in USD, as the benchmarks are, whichever currency the charts show.`;
   } else {
     $("#valnote").textContent = "No validation published for this market yet.";
   }
 
   // table: summary over the range, then daily or monthly returns, newest first
-  $("#sumtitle").textContent = `${flag} ${country}: ${title}`;
+  $("#sumtitle").textContent = `${flag} ${country}: ${title}, in ${ccy}`;
   const sum = $("#sum");
   sum.replaceChildren();
   const sh = el("tr");
@@ -453,7 +694,7 @@ function draw() {
     .forEach((c) => sh.append(el("th", { scope: "col" }, c)));
   sum.append(sh);
   for (const f of factors) {
-    const r = f.r.slice(i0, i1 + 1), m = metrics(r), v = val.find((x) => x.factor === f.name);
+    const r = f.r.slice(i0, i1 + 1), m = metrics(r), v = best(f.name);
     const tr = el("tr");
     tr.append(el("td", {}, f.name), heat(f.r[i1], 0.02),
       heat(compound(f.r.slice(0, i1 + 1).filter((_, i) => dates[i].startsWith(month))), 0.05),
@@ -488,13 +729,148 @@ function draw() {
   more.hidden = rows.length <= cap;
   more.textContent = `Show all ${rows.length} ${freq === "daily" ? "days" : "months"}`;
 
+  $("#pysnip").textContent = `import io, urllib.request
+import pandas as pd
+
+url = "${REPO}/releases/latest/download/${csv(market, s.w, D.local)}"
+text = urllib.request.urlopen(url).read().decode()
+df = pd.read_csv(io.StringIO(text[text.index("\\n,") + 1:]), index_col=0, na_values=["-99.99"]).dropna()
+df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")  # daily returns in percent`;
+
   const links = $("#links");
   links.replaceChildren("Files: ");
-  for (const name of [`${market}_factors_vw_daily.csv`, `${market}_factors_vwc_daily.csv`, `${market}_corrections.csv`, `${market}_validation.md`, `${market}_coverage.md`]) {
-    links.append(el("a", { href: `data/${name}` }, name), " · ");
-  }
-  links.append(el("a", { href: "https://github.com/xang1234/factors" }, "method and code"));
+  const files = [csv(market, "vw"), csv(market, "vwc"), ...(CCY[market] ? [csv(market, "vw", true), csv(market, "vwc", true)] : []),
+                 `${market}_corrections.csv`, `${market}_validation.md`, `${market}_coverage.md`, ...(ETF ? ["etf_betas.json"] : [])];
+  for (const name of files) links.append(el("a", { href: `data/${name}` }, name), " · ");
+  links.append(el("a", { href: REPO }, "method and code"));
 }
+
+// Shades a beta whose distance from neutral (1 for the market, 0 for a style) has |t| of 2 or more.
+function tiltCell(c, b, contrib) {
+  const dev = b.beta - (c === "Mkt-RF" ? 1 : 0), se = Math.abs(b.beta / b.t);
+  const td = el("td", { title: `${STYLE[c]} beta ${num(b.beta, 2)}, t ${num(b.t, 1)}${contrib == null ? "" : `, ${pct(contrib / 100, 1)} a year of return`}` }, num(b.beta, 2));
+  if (Math.abs(dev / se) >= 2) {
+    td.style.background = `color-mix(in srgb, var(${dev > 0 ? "--series-1" : "--neg"}) ${(Math.min(1, Math.abs(dev) / 0.6) * 34).toFixed(0)}%, transparent)`;
+  }
+  return td;
+}
+
+async function xray() {
+  if (ETF === undefined) {
+    try { ETF = JSON.parse(await get("data/etf_betas.json")); } catch (e) { ETF = null; if (e.status !== 404) console.warn(e); }
+    draw();  // the footer links the file once it is known to exist
+  }
+  const { market, w, ccy } = D, [, flag, country] = MARKETS.find(([m]) => m === market);
+  const funds = ETF?.markets?.[market] || [], t = $("#etfs");
+  $("#etftitle").textContent = `${flag} ${country}: what's inside popular funds`;
+  $("#etfwrap").hidden = !funds.length;
+  t.replaceChildren();
+  if (!funds.length) {
+    $("#etfnote").textContent = ETF ? "No funds fitted for this market." : "The fund table is fitted when the page deploys (data/etf_betas.json), and this copy of the page has none. Your own portfolio still runs below.";
+  } else {
+    const head = el("tr");
+    ["fund", "market", "size", "value", "profit.", "invest.", "momentum", "R²", "alpha % a year", "takeaway"].forEach((c) => head.append(el("th", { scope: "col" }, c)));
+    t.append(head);
+    const ends = [];
+    for (const f of funds) {
+      const fit = f.fits[w], tr = el("tr"), name = el("td");
+      name.append(el("b", {}, f.ticker + (f.lag ? " †" : "")), el("small", {}, `${f.name} · ${f.currency}`));
+      tr.append(name);
+      if (fit.error) tr.append(el("td", { colspan: 9, class: "take" }, `not fitted: ${fit.error}`));
+      else {
+        ends.push(fit.first, fit.last);
+        tr.append(...FF6.map((c) => tiltCell(c, fit.betas[c], fit.attrib_ann_pct?.[c])), el("td", {}, fit.r2.toFixed(2)),
+          el("td", { class: Math.abs(fit.alpha_t) < 2 ? "muted" : "", title: `t ${fit.alpha_t}` }, pct(fit.alpha_ann_pct / 100, 1)),
+          el("td", { class: "take", title: fit.notes.join("; ") }, fit.takeaway));
+      }
+      t.append(tr);
+    }
+    $("#etfnote").textContent = `Daily ${w} factors, ${ends.sort()[0]} → ${ends.pop()}, each fund in its own quote currency. Shaded: a beta 2 standard errors or more from neutral (1 for the market, 0 for a style), blue above and red below. Grey alpha: |t| under 2. † listed in New York, after this market closes: each beta adds the next session's, with Newey-West t. Fitted ${ETF.generated}.`;
+  }
+  $("#pfagainst").textContent = `${country}'s ${w} factors in ${ccy} (switch currency above to match your returns)`;
+  if (pfSample) sample();
+  else if (pfRan) analyze();
+}
+
+const factorSet = () => ({ dates: D.dates, rf: D.rf.map((v) => v * 100), x: Object.fromEntries(D.factors.map((f) => [f.name, f.r.map((v) => v * 100)])) });
+
+function attribution(fit) {
+  const rows = [...FF6.map((c) => [STYLE[c], fit.attrib[c]]), ["alpha", fit.alpha_ann_pct], ["excess return", fit.excess_ann_pct]];
+  const W = 360, L = 96, pad = 50, rowH = 26, H = rows.length * rowH + 6;
+  const lo = Math.min(0, ...rows.map(([, v]) => v)), hi = Math.max(0, ...rows.map(([, v]) => v));
+  const x = (v) => L + pad + ((v - lo) / (hi - lo || 1)) * (W - L - 2 * pad);
+  const svg = el("svg:svg", { class: "attr", viewBox: `0 0 ${W} ${H}`, role: "img",
+    "aria-label": `Return attribution, % a year: ${rows.map(([n, v]) => `${n} ${pct(v / 100, 1)}`).join(", ")}` });
+  svg.append(el("svg:line", { x1: x(0), x2: x(0), y1: 2, y2: H - rowH, stroke: "var(--text-secondary)", "stroke-width": 1 }),
+    el("svg:line", { x1: 0, x2: W, y1: H - rowH - 1, y2: H - rowH - 1, stroke: "var(--border)", "stroke-width": 1 }));
+  rows.forEach(([name, v], i) => {
+    const y = 4 + i * rowH, g = el("svg:g"), total = i === rows.length - 1;
+    g.append(el("svg:title", {}, `${name}: ${pct(v / 100, 2)} a year`), el("svg:rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }),
+      el("svg:rect", { x: Math.min(x(0), x(v)), y: y + 4, width: Math.max(1, Math.abs(x(v) - x(0))), height: rowH - 10, rx: 3,
+        fill: total ? "var(--text-secondary)" : v >= 0 ? "var(--series-1)" : "var(--neg)" }),
+      el("svg:text", { x: 0, y: y + 17, "font-weight": total ? 600 : 400 }, name),
+      el("svg:text", { class: "v", x: v >= 0 ? x(v) + 5 : x(v) - 5, y: y + 17, "text-anchor": v >= 0 ? "start" : "end" }, pct(v / 100, 1)));
+    svg.append(g);
+  });
+  return svg;
+}
+
+function analyze() {
+  const out = $("#pfout");
+  out.replaceChildren();
+  pfRan = true;
+  let p, fit;
+  try {
+    p = parseReturns($("#pfin").value);
+    fit = regress(new Map(p.dates.map((d, i) => [d, p.r[i]])), factorSet(), FF6, $("#pflag").checked);
+  } catch (e) {
+    out.append(el("p", { class: "banner" }, `Could not fit: ${e.message}.`));
+    return;
+  }
+  out.append(el("p", { class: "note" }, `${fit.n} days in common, ${fit.first} → ${fit.last}; returns read as ${p.unit}${p.skipped ? `, ${p.skipped} unreadable lines skipped` : ""}. ` +
+    `R² ${fit.r2.toFixed(2)}, alpha ${pct(fit.alpha_ann_pct / 100, 1)} a year (t ${num(fit.alpha_t, 1)}).`));
+  const t = el("table"), head = el("tr");
+  ["factor", "beta", "t", "% a year"].forEach((c) => head.append(el("th", { scope: "col" }, c)));
+  t.append(head);
+  for (const c of FF6) {
+    const tr = el("tr");
+    tr.append(el("td", {}, `${STYLE[c]} (${c})`), tiltCell(c, fit.betas[c]), el("td", {}, num(fit.betas[c].t, 1)), el("td", {}, pct(fit.attrib[c] / 100, 1)));
+    t.append(tr);
+  }
+  for (const [name, v, cls] of [["alpha", fit.alpha_ann_pct, ""], ["excess return", fit.excess_ann_pct, "sum"]]) {
+    const tr = el("tr", { class: cls });
+    tr.append(el("td", {}, name), el("td"), el("td", {}, name === "alpha" ? num(fit.alpha_t, 1) : ""), el("td", {}, pct(v / 100, 1)));
+    t.append(tr);
+  }
+  const card = el("div", { class: "card" });
+  card.append(el("div", { class: "muted", style: "margin-bottom:8px" }, "Where the excess return came from, % a year: beta times the factor's mean, plus alpha"), attribution(fit));
+  const wrap = el("div", { class: "table-wrap" });
+  wrap.append(t);
+  const grid = el("div", { class: "pfgrid" });
+  grid.append(wrap, card);
+  const notes = el("ul", { class: "notes" });
+  for (const n of [...fit.notes, `The data start in July 2025: betas settle within months, but alpha and the attribution rest on one short sample of factor means.`]) notes.append(el("li", {}, n));
+  out.append(grid, notes);
+}
+
+// ponytail: a made-up portfolio, so the first click shows the analyzer finding known betas
+function sample() {
+  let seed = 7;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const noise = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const F = factorSet(), w = { "Mkt-RF": 0.9, SMB: 0.4, HML: 0.3, RMW: 0.2, UMD: -0.15 }, lines = ["date,return"];
+  F.dates.forEach((d, i) => {
+    const r = F.rf[i] + 0.02 + Object.entries(w).reduce((s, [c, b]) => s + b * F.x[c][i], 0) + 0.35 * noise();
+    if (isFinite(r)) lines.push(`${ymd(d)},${r.toFixed(4)}`);
+  });
+  $("#pfin").value = lines.join("\n");
+  $("#pflag").checked = false;
+  pfSample = true;
+  $("#pfsamplenote").textContent = `Sample: made up from these factors as 0.9 market + 0.4 size + 0.3 value + 0.2 profitability − 0.15 momentum, 5% a year of alpha and noise. The betas should come back close; the alpha only roughly, as ${Math.round(D.dates.length / 21)} months of noise is short.`;
+  analyze();
+}
+const ownInput = () => { pfSample = false; $("#pfsamplenote").textContent = ""; };
+const readFile = async (file) => { $("#pfin").value = await file.text(); ownInput(); analyze(); };
 
 for (const [m, flag, name] of MARKETS) {
   const b = el("button", { "data-m": m, title: name });
@@ -503,19 +879,27 @@ for (const [m, flag, name] of MARKETS) {
   $("#markets").append(b);
 }
 $$("#weights button").forEach((b) => (b.onclick = () => go({ w: b.dataset.w })));
+$$("#ccy button").forEach((b) => (b.onclick = () => go({ ccy: b.dataset.c })));
 $$(".tabs button").forEach((b) => (b.onclick = () => go({ tab: b.dataset.tab })));
 $$("#layout button").forEach((b) => (b.onclick = () => go({ layout: b.dataset.l })));
 $$("#freq button").forEach((b) => (b.onclick = () => { freq = b.dataset.f; showAll = false; draw(); }));
 $("#more").onclick = () => { showAll = true; draw(); };
-$$("#presets button").forEach((b) => (b.onclick = () => {
-  if (!D) return;
-  const last = D.dates[D.dates.length - 1], p = b.dataset.p;
-  if (p === "all") return setZoom(null);
-  let from;
-  if (p === "ytd") from = `${last.slice(0, 4)}0101`;
-  else { const d = new Date(`${ymd(last)}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - Number(p)); from = d.toISOString().slice(0, 10).replaceAll("-", ""); }
-  setZoom([from, last]);
-  b.setAttribute("aria-pressed", true);
+$$("#presets button").forEach((b) => (b.onclick = () => D && setZoom(null, b.dataset.p === "all" ? null : b.dataset.p)));
+$("#pfrun").onclick = analyze;
+$("#pfsample").onclick = sample;
+$("#pfopen").onclick = () => $("#pffile").click();
+$("#pffile").onchange = (e) => e.target.files[0] && readFile(e.target.files[0]);
+$("#pflag").onchange = () => pfRan && analyze();
+const pfin = $("#pfin");
+pfin.addEventListener("input", ownInput);
+pfin.addEventListener("dragover", (e) => { e.preventDefault(); pfin.classList.add("drag"); });
+pfin.addEventListener("dragleave", () => pfin.classList.remove("drag"));
+pfin.addEventListener("drop", (e) => { e.preventDefault(); pfin.classList.remove("drag"); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+$$("[data-copy]").forEach((b) => (b.onclick = async () => {
+  const code = $(`#${b.dataset.copy}`);
+  try { await navigator.clipboard.writeText(code.textContent); b.textContent = "Copied"; }
+  catch { getSelection().selectAllChildren(code); b.textContent = "Press Ctrl+C"; }
+  setTimeout(() => (b.textContent = "Copy"), 1500);
 }));
 addEventListener("hashchange", render);
 render();
