@@ -1442,6 +1442,23 @@ def test_a_feed_with_no_new_session_for_weeks_fails_the_night_after_it_saved(mar
     assert "stale" in (ledger.store(tmp_path / "stale", "US") / "held.txt").read_text()
 
 
+def test_a_formation_one_me_took_over_holds_the_night_rather_than_publish_its_empty_legs(market, tmp_path):
+    """Under a top-90% size cut, one firm whose ME outweighs the rest of the market's together is
+    the only big one, and every big leg of the sorts formed on it is empty: JP's UMD and STR were
+    published as -99.99 on 2026-12-11, 14 and 15. Here N10's count turns a million times larger on
+    2025-10-01 with no move in its price: factor rows stop at the first such formation, the last day
+    an earlier one forms, and held.txt says why, so the job fails once its work is saved."""
+    from factors.markets import top90_cut
+    write_atomic(yf.CACHE / "shares" / "N10.parquet", _shares(("2019-06-03", 1e9), ("2025-10-01", 1e15)))
+    pipeline.build(dataclasses.replace(market, size_cut=top90_cut), asof=pd.Timestamp("2025-11-14"), root=tmp_path)
+    _, _, members, lines = _held(tmp_path)
+    big = members[(members["sort"] == "PRIOR") & (members["size"] == "B")].groupby("formation")["symbol"].agg(frozenset)
+    took = big[big == {"N10"}].index.min()
+    assert took >= pd.Timestamp("2025-10-01") and (big[big.index < took].map(len) > 1).all()
+    assert max(lines["US_factors_vw_daily.csv"]) == f"{took:%Y%m%d}"  # its day is formed on the one before
+    assert "PRIOR formation of" in (ledger.store(tmp_path, "US") / "held.txt").read_text()
+
+
 def test_a_refill_that_omits_a_bar_never_erases_the_night_the_store_first_held_it(market, tmp_path, monkeypatch):
     """N3's August 5 bar, which takes back its 3x print of August 4, first reached the cache on
     August 6. The Actions cache loses N3's file and the August 7 refill's answer omits August 5: the

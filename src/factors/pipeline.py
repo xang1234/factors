@@ -225,6 +225,17 @@ def _firms(market: Market, listings: pd.DataFrame, last_year: int, asof: pd.Time
     return out
 
 
+def _lopsided(membership: pd.DataFrame, start: pd.Timestamp) -> pd.DataFrame:
+    """Formations from `start` whose size cut put one firm big, or none, where the sort's formation
+    before put several: one ME suddenly outweighing the market's (3676.T's on 2026-12-10, a data
+    error) leaves the big legs empty. A cut that always put one firm big (the Taiwan test's, its
+    USD line most of the market) is no such change. Columns formation, sort, big, before (firms)."""
+    n = membership.groupby(["sort", "formation", "size"])["firm"].nunique().unstack(fill_value=0).reindex(columns=["B"], fill_value=0)["B"]
+    before = n.groupby(level="sort").shift()
+    hit = (n <= 1) & (before > 1) & (pd.DatetimeIndex(n.index.get_level_values("formation")) >= start)
+    return pd.DataFrame({"big": n[hit], "before": before[hit].astype(int)}).reset_index()
+
+
 def _counts(membership: pd.DataFrame, root: Path, market: str) -> None:
     """data/membership/<market>-<june year>-counts.csv: stocks, ME and weighted signal per bucket,
     for the June and monthly formations (the daily ones would add ~250 a year)."""
@@ -584,13 +595,18 @@ def build(market: Market, asof: pd.Timestamp | None = None, root: Path = ROOT) -
     membership = membership[pd.MultiIndex.from_frame(membership[["formation", "sort"]]).isin(active)]
     index = index[pd.MultiIndex.from_frame(index[["formation", "sort"]]).isin(active)]
     _counts(membership, root, market.name)
-    # a factor row needs every formation before its day: publishing stops at the first missing one
+    # a factor row needs every formation before its day: publishing stops at the first missing one,
+    # and at the first whose size cut one ME took over (_lopsided), whose empty big legs would
+    # publish -99.99 (JP's UMD and STR of 2026-12-11, 14 and 15): the night is held until mended
     waiting = min((f for f, s in due if (f, s) not in stored), default=None)
-    through = formable[-1] if waiting is None else min(formable[-1], waiting)
+    lopsided = _lopsided(membership, max(days[days < FIRST_DAY], default=FIRST_DAY))
+    through = min(x for x in (formable[-1], waiting, lopsided["formation"].min() if len(lopsided) else None) if x is not None)
     # a capped row also needs the US's cap through its day
     through_vwc = min(through, cap_usd.index[-1]) if len(cap_usd) else FIRST_DAY - pd.Timedelta(days=1)
+    bare = "; ".join(f"the {r.sort} formation of {r.formation:%Y-%m-%d} holds {r.big} firm big, the one before {r.before}"
+                     for r in lopsided[lopsided["formation"] == lopsided["formation"].min()].itertuples())
     panel.log["factor rows published through"] = (f"{through:%Y-%m-%d}" + ("" if waiting is None else f" (waiting for the formation of {waiting:%Y-%m-%d})")
-                                                  + f", capped ones through {through_vwc:%Y-%m-%d}")
+                                                  + (f" ({bare})" if bare else "") + f", capped ones through {through_vwc:%Y-%m-%d}")
     membership = returns.capped(membership, cap)
 
     # Rows are published as each row's own night computed them: its day's returns as sealed, the
@@ -645,7 +661,9 @@ def build(market: Market, asof: pd.Timestamp | None = None, root: Path = ROOT) -
             f"rest; from {pd.Timestamp(june, *schedule.BOUND):%Y-%m-%d} the vintage completes once Yahoo has answered "
             f"for {yf.ENOUGH:.0%} of the symbols.\n"] if held else []) + (
            [f"{market.name}: the prices are stale: the newest day they settle is {settles:%Y-%m-%d}, more than {STALE} weekdays "
-            f"before tonight, so Yahoo is answering without new sessions.\n"] if stale else [])
+            f"before tonight, so Yahoo is answering without new sessions.\n"] if stale else []) + (
+           [f"{market.name}: {bare}, one ME outweighing the market's, a data error, so factor rows stop at {through:%Y-%m-%d} rather "
+            f"than publish -99.99 after it. A frozen formation never changes: the store needs mending, from a snapshot before it froze or built empty.\n"] if bare else [])
     if why:
         write_atomic(hold, "".join(why).encode())
     else:
