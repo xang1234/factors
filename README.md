@@ -13,10 +13,40 @@ Nine factors for the **US, Japan, Hong Kong, Singapore, South Korea and Taiwan**
 
 *The dashboard: six markets → drag to zoom → single column → Table tab with summary statistics and monthly returns*
 
-## Use it without installing
+## Use it
 
 Live dashboard on GitHub Pages, updated after each night's run:
 **[xang1234.github.io/factors](https://xang1234.github.io/factors/)**
+
+The dashboard shows each market in USD or in its own currency. Its **Fund X-Ray** tab shows precomputed factor betas for common ETFs. It also fits the betas of a portfolio you load as a CSV, in the browser.
+
+### From Python
+
+```python
+# pip install fama-french-factors
+import factors
+
+df = factors.load("US")                                  # nightly daily factors, in percent
+full = factors.load_extended("US")                       # Ken French history since 1926 + our nightly tail
+res = factors.betas("US", ["SPY", "MTUM", "IWM"])        # FF6 betas, t-stats, R2
+attr = factors.attribution("US", ["MTUM"])               # return decomposition by factor
+port = factors.portfolio_betas("US", {"SPY": 0.6, "IWM": 0.4})
+```
+
+Without the package, read a release file with `urllib` and pandas:
+
+```python
+import io, urllib.request
+import pandas as pd
+
+url = "https://github.com/xang1234/factors/releases/latest/download/US_factors_vw_daily.csv"
+text = urllib.request.urlopen(url).read().decode()
+table = text[text.index("\n,") + 1:].split("\n\n")[0]  # the rows between the notes above and below
+df = pd.read_csv(io.StringIO(table), index_col=0, na_values=["-99.99", "-999"])  # -99.99 is a missing value, as in Ken French's files
+df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")  # returns in percent, as Ken French's
+```
+
+### Release files
 
 Every night's CSVs are in the releases: [`latest-daily`](https://github.com/xang1234/factors/releases/tag/latest-daily) always holds the newest, and a dated `daily-YYYY-MM-DD` release keeps each day's copy. A file's stable link is `https://github.com/xang1234/factors/releases/latest/download/<file>`:
 
@@ -28,17 +58,7 @@ Every night's CSVs are in the releases: [`latest-daily`](https://github.com/xang
 | `<M>_corrections.csv` | later values for published days; a published row never changes |
 | `<M>_validation.md`, `<M>_coverage.md` | the night's benchmark check and data coverage |
 
-`<M>` is `US`, `JP`, `HK`, `SG`, `KR` or `TW`. In pandas:
-
-```python
-import io, urllib.request
-import pandas as pd
-
-url = "https://github.com/xang1234/factors/releases/latest/download/US_factors_vw_daily.csv"
-text = urllib.request.urlopen(url).read().decode()
-df = pd.read_csv(io.StringIO(text[text.index("\n,") + 1:]), index_col=0).dropna()  # skip the notes above the header
-df.index = pd.to_datetime(df.index.astype(str), format="%Y%m%d")  # returns in percent, as Ken French's
-```
+`<M>` is `US`, `JP`, `HK`, `SG`, `KR` or `TW`.
 
 ## What's inside a fund? Ask an agent
 
@@ -51,21 +71,73 @@ Any ETF, stock or portfolio, broken into factor exposures: market, size, value, 
 | IWD (Russell 1000 Value) | 0.84 | 0.11 | **0.19** | 0.03 | **0.37** | -0.01 | 0.88 |
 | MTUM (momentum) | 1.15 | -0.39 | 0.23 | **-0.62** | 0.01 | **0.45** | 0.87 |
 
-One line adds it to Claude Code, or any MCP client:
+One line adds it to Claude Code:
 
 ```sh
 claude mcp add factors -- uvx fama-french-factors
 ```
 
-It reads the release files above (cached 12 hours) and gives the agent three tools:
+<details>
+<summary>Claude Desktop, Cursor, Codex CLI and VS Code</summary>
+
+Claude Desktop, in `claude_desktop_config.json`, and Cursor, in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "factors": { "command": "uvx", "args": ["fama-french-factors"] }
+  }
+}
+```
+
+Codex CLI:
+
+```sh
+codex mcp add factors -- uvx fama-french-factors
+```
+
+VS Code, in `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "factors": { "type": "stdio", "command": "uvx", "args": ["fama-french-factors"] }
+  }
+}
+```
+
+</details>
+
+The server reads the release files above, cached for 12 hours, and gives the agent five tools:
 
 | tool | what |
 |---|---|
-| `factor_returns` | a market's daily or monthly factor returns as CSV, in percent, USD or local currency |
-| `factor_betas` | OLS betas, t-stats, R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV), against factors in the tickers' own currency (JPY for `7203.T`); `lag` for a US-listed ETF of an Asian market |
+| `factor_returns` | a market's daily or monthly factor returns as CSV, in percent, USD or local currency; `extend=True` for `US` or `JP` prepends Ken French's history |
+| `factor_betas` | OLS betas, t-stats, R² and alpha of Yahoo tickers or of your own daily returns (a portfolio, a fund's NAV), against factors in the tickers' own currency (JPY for `7203.T`); `start` and `end` bound the window; `lag` for a US-listed ETF of an Asian market |
+| `factor_attribution` | splits an asset's cumulative return into each factor's contribution (beta times the factor's return), alpha, and the idiosyncratic rest |
+| `portfolio_betas` | betas and attribution of a `{ticker: weight}` portfolio |
 | `factor_quality` | the market's validation report: correlation and tracking error against Ken French, AQR and JKP |
 
-The data start in July 2025: betas are reliable, premia and alphas are not, and each result says so in its notes. From a checkout, `uv run python -m factors betas US SPY IWM [--vwc] [--bab] [--lag]` prints the same betas as a table.
+Prompts to try:
+
+- *Compare the value loadings of VTV, AVUV and IWD on the US factors. Which one is the most value?*
+- *Fit MTUM's betas for the first half of 2026 and for the second half. Did its exposures drift?*
+- *How much of ARKK's return since January 2026 came from each factor, and how much is left over?*
+- *X-ray a portfolio of 40% SPY, 30% EWJ, 20% IWM and 10% MTUM. Which factors does it load on?*
+
+The data start in July 2025: betas are reliable, premia and alphas are not, and each result says so in its notes.
+
+### From the command line
+
+`pip install fama-french-factors` also installs a `factors` command. Without installing, run it with `uvx --from fama-french-factors factors`.
+
+```sh
+factors betas US SPY IWM MTUM                  # betas, t-stats and R² as a table
+factors attribution US MTUM --start 2026-01-01 # cumulative return by factor
+factors returns US --extend --monthly          # Ken French's history, then ours
+```
+
+`--vwc` uses capped weights, `--bab` adds BAB, and `--lag` adds the next session's factors for an asset that trades after the market closes. `--csv portfolio.csv` reads a portfolio from a file. `--json` and `--md` change the output format.
 
 ## The factors
 
@@ -84,6 +156,8 @@ The data start in July 2025: betas are reliable, premia and alphas are not, and 
 Taiwan adds **TW_REVMOM**, revenue momentum from monthly revenue filings ([notes](docs/NOTES.md#taiwan-revenue-momentum-tw_revmom)).
 
 ## How closely it tracks the benchmarks
+
+The tables below are from the 2026-12-01 backfill, with benchmark files downloaded that day. Each night's numbers are in that night's `<M>_validation.md`, linked at the end of this section.
 
 Against Ken French and AQR, July 2025 to September 2026, daily (and monthly) correlations of the USD series with value weights:
 
@@ -128,15 +202,15 @@ Which to rely on:
 | KR | `vwc` MKT-RF, SMB, UMD, HML_DEVIL | the local RF is FRED's monthly call rate without an ECOS key; JKP's check covers July to December 2025 only |
 | TW | `vwc` MKT-RF, SMB, HML, CMA, UMD, HML_DEVIL; TW_REVMOM (no benchmark) | |
 
-For the US and Japan, Ken French is the benchmark for MKT-RF to STR and AQR for HML_DEVIL and BAB. Ken French has no Hong Kong or Singapore file, so their rows are against AQR's HKG and SGP columns. Full tables are in each market's `validation.md` ([US](output/US/validation.md), [JP](output/JP/validation.md), [HK](output/HK/validation.md), [SG](output/SG/validation.md), [KR](output/KR/validation.md), [TW](output/TW/validation.md)). **Why each market falls short where it does is in [docs/NOTES.md](docs/NOTES.md).**
+For the US and Japan, Ken French is the benchmark for MKT-RF to STR and AQR for HML_DEVIL and BAB. Ken French has no Hong Kong or Singapore file, so their rows are against AQR's HKG and SGP columns. Full tables, from the latest night, are in each market's validation report ([US](https://github.com/xang1234/factors/releases/latest/download/US_validation.md), [JP](https://github.com/xang1234/factors/releases/latest/download/JP_validation.md), [HK](https://github.com/xang1234/factors/releases/latest/download/HK_validation.md), [SG](https://github.com/xang1234/factors/releases/latest/download/SG_validation.md), [KR](https://github.com/xang1234/factors/releases/latest/download/KR_validation.md), [TW](https://github.com/xang1234/factors/releases/latest/download/TW_validation.md)). **Why each market falls short where it does is in [docs/NOTES.md](docs/NOTES.md).**
 
 ## Point-in-time, and why it matters
 
-- **A published row never changes.** Each night seals the days its data has settled and appends their rows. When a later night computes a different value for a published day (Yahoo revises a price, a share count arrives late, Ken French publishes the RF we carried forward), the row stays and `corrections.csv` logs the new value with the night it was found.
+- **A published row never changes.** Each night seals the days its data has settled and appends their rows. When a later night computes a different value for a published day (Yahoo revises a price, a share count arrives late, Ken French publishes the RF for a day we filled from the T-bill rate), the row stays and `corrections.csv` logs the new value with the night it was found.
 - **Each formation sees only what was known that day:** the listings as they stood, the June statements fetched by June 30, and prices as each night first held them.
 - **The backfill is labelled.** Rows through November 2026 are a research backfill built on 2026-12-01, each day as its own night would have seen it; each file's header gives the date and the last backfill row. Nights from then on are live.
 
-**Currencies.** `output/<market>/<market>_factors_<vw|vwc>_daily.csv` is in USD over the US one-month T-bill, like Ken French's international files. Markets outside the US also publish `_<currency>.csv` in their own currency over a local overnight rate (Japan: the Bank of Japan's uncollateralized call rate; Hong Kong: the HKMA's overnight HIBOR; Singapore: MAS's SORA; Korea: the Bank of Korea's call rate, or FRED's monthly OECD call money rate unless `ECOS_API_KEY` holds a free ECOS key; Taiwan: the central bank's interbank overnight call-loan rate; all accrued on actual days over 365). Both come from the same portfolios. `HKSG` is Hong Kong and Singapore pooled in USD, a check against Ken French's regional file rather than a product, and the nightly job does not publish it.
+**Currencies.** `output/<market>/<market>_factors_<vw|vwc>_daily.csv` is in USD over the US one-month T-bill, like Ken French's international files. The USD RF is Ken French's daily RF. Past his last published date it is FRED's `DTB4WK`, the 4-week T-bill rate, so USD Mkt-RF and BAB stay current between Ken French releases. Markets outside the US also publish `_<currency>.csv` in their own currency over a local overnight rate (Japan: the Bank of Japan's uncollateralized call rate; Hong Kong: the HKMA's overnight HIBOR; Singapore: MAS's SORA; Korea: the Bank of Korea's call rate, or FRED's monthly OECD call money rate unless `ECOS_API_KEY` holds a free ECOS key; Taiwan: the central bank's interbank overnight call-loan rate; all accrued on actual days over 365). Both come from the same portfolios. `HKSG` is Hong Kong and Singapore pooled in USD, a check against Ken French's regional file rather than a product, and the nightly job does not publish it.
 
 ## Run it yourself
 

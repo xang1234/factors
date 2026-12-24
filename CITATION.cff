@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use these factors, please cite them as below."
+type: dataset
+title: "factors: daily Fama-French factor returns for the US, Japan, Hong Kong, Singapore, South Korea and Taiwan"
+authors:
+  - given-names: David
+    family-names: Ten
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/xang1234/factors"
+url: "https://xang1234.github.io/factors/"
+abstract: >-
+  Fama-French factor returns built from free data and updated every night:
+  Mkt-RF, SMB, HML, RMW, CMA, UMD, STR, HML_DEVIL and BAB, in Ken French's
+  daily CSV layout, with value weights and capped value weights, in USD and
+  local currency. Daily from July 2025.
+keywords:
+  - fama-french
+  - factor-investing
+  - asset-pricing
+  - japan
+  - hong-kong
+  - singapore
+  - korea
+  - taiwan
